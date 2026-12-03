@@ -3,7 +3,7 @@
   "framework": "vite",
   "rewrites": [
     {
-      "source": "/((?!legacy/|assets/|media/).*)",
+      "source": "/((?!session-workspace\\.html|legacy/|assets/|media/).*)",
       "destination": "/index.html"
     }
   ],

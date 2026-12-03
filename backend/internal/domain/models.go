@@ -6,6 +6,8 @@ import "time"
 
 // Session is an assembly, walk, lab, or forum that neighbors can respond to.
 type Session struct {
+	MapLatitude  *float64  `json:"mapLatitude,omitempty"`
+	MapLongitude *float64  `json:"mapLongitude,omitempty"`
 	ID           string    `json:"id"`
 	Code         string    `json:"code"`
 	Title        string    `json:"title"`

@@ -32,7 +32,9 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
 
 export const api = {
   enabled: BASE !== "",
+  journal: () => call<{id:string; sessionCode?:string; title:string; author:string; body:string[]}[]>("GET", "/journal"),
   state: () => call<ServerState>("GET", "/state"),
+  entries: (sessionId: string) => call<Entry[]>("GET", "/entries?session="+encodeURIComponent(sessionId)),
   createSession: (s: Session) => call<Session>("POST", "/sessions", s),
   createEntry: (e: Entry) => call<Entry>("POST", "/entries", e),
   createReply: (r: Reply) => call<Reply>("POST", "/replies", r),

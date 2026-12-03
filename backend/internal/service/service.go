@@ -121,6 +121,12 @@ func (s *SessionService) GetByCode(ctx context.Context, code string) (*domain.Se
 }
 
 func (s *SessionService) Create(ctx context.Context, in domain.Session) (*domain.Session, error) {
+	if (in.MapLatitude == nil) != (in.MapLongitude == nil) {
+		return nil, domain.Invalid("provide both map coordinates")
+	}
+	if in.MapLatitude != nil && (*in.MapLatitude < -84 || *in.MapLatitude > 84 || *in.MapLongitude < -179 || *in.MapLongitude > 179) {
+		return nil, domain.Invalid("map center is outside the supported range")
+	}
 	in.Title = clean(in.Title, maxTitle)
 	in.Code = normalizeCode(in.Code)
 	if in.Title == "" {

@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	insertSession = `INSERT INTO sessions(id,code,title,date,end_date,place,neighborhood,description,art,tags,notes,poll,options,sample)
-	VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`
-	selectSession = `SELECT id,code,title,to_char(date,'YYYY-MM-DD'),to_char(end_date,'YYYY-MM-DD'),place,neighborhood,description,art,tags,notes,poll,options,sample,created_at FROM sessions`
+	insertSession = `INSERT INTO sessions(id,code,title,date,end_date,place,neighborhood,description,art,tags,notes,poll,options,sample,map_latitude,map_longitude)
+	VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`
+	selectSession = `SELECT id,code,title,to_char(date,'YYYY-MM-DD'),to_char(end_date,'YYYY-MM-DD'),place,neighborhood,description,art,tags,notes,poll,options,sample,created_at,map_latitude,map_longitude FROM sessions`
 	insertEntry   = `INSERT INTO entries(id,session_id,type,name,hood,text,tags,location,art,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`
 	selectEntry   = `SELECT id,session_id,type,name,hood,text,tags,location,art,created FROM entries`
 )
@@ -45,7 +45,7 @@ type sessionRepo struct{ pool *pgxpool.Pool }
 
 func scanSession(row pgx.Row) (*domain.Session, error) {
 	var s domain.Session
-	if err := row.Scan(&s.ID, &s.Code, &s.Title, &s.Date, &s.EndDate, &s.Place, &s.Neighborhood, &s.Desc, &s.Art, &s.Tags, &s.Notes, &s.Poll, &s.Options, &s.Sample, &s.CreatedAt); err != nil {
+	if err := row.Scan(&s.ID, &s.Code, &s.Title, &s.Date, &s.EndDate, &s.Place, &s.Neighborhood, &s.Desc, &s.Art, &s.Tags, &s.Notes, &s.Poll, &s.Options, &s.Sample, &s.CreatedAt, &s.MapLatitude, &s.MapLongitude); err != nil {
 		return nil, mapErr(err)
 	}
 	return &s, nil
@@ -73,7 +73,7 @@ func (r *sessionRepo) GetByCode(ctx context.Context, code string) (*domain.Sessi
 }
 
 func (r *sessionRepo) Create(ctx context.Context, s *domain.Session) error {
-	_, err := r.pool.Exec(ctx, insertSession, s.ID, s.Code, s.Title, s.Date, s.EndDate, s.Place, s.Neighborhood, s.Desc, s.Art, js(s.Tags), js(s.Notes), s.Poll, js(s.Options), s.Sample)
+	_, err := r.pool.Exec(ctx, insertSession, s.ID, s.Code, s.Title, s.Date, s.EndDate, s.Place, s.Neighborhood, s.Desc, s.Art, js(s.Tags), js(s.Notes), s.Poll, js(s.Options), s.Sample, s.MapLatitude, s.MapLongitude)
 	return mapErr(err)
 }
 

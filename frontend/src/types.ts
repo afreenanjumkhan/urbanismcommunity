@@ -1,5 +1,6 @@
 // Mirrors the prototype's localStorage document (key aia-field-notes-v1, version 1).
 export interface Session {
+  mapLatitude?: number; mapLongitude?: number;
   id: string; code: string; title: string; date: string; endDate: string;
   place: string; neighborhood: string; desc: string; art: string;
   tags: string[]; notes: string[]; poll: string; options: string[]; sample?: boolean;

@@ -49,7 +49,7 @@ func main() {
 		log.Warn("Board sign-in disabled: configure AUTH_JWT_SECRET (at least 32 characters)")
 	}
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
+		Addr:              os.Getenv("LISTEN_HOST") + ":" + cfg.Port,
 		Handler:           ctrl.NewRouter(svc, log, cfg.AllowedOrigins, auth),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,

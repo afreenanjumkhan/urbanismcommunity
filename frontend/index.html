@@ -3,16 +3,76 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#ffffff">
-<meta name="description" content="Field Notes, a journal by AIA Brooklyn Urbanism. Observations, conversations, and possibilities for a more thoughtful city.">
-<title>Field Notes // Journal — AIA Urbanism</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjYjg1ZjRkIi8+PHBhdGggZD0iTTE4IDE0aDMwdjdIMjZ2MTNoMTh2N0gyNnYxNWgtOHoiIGZpbGw9IiNmNmY0ZWQiLz48L3N2Zz4K">
-<!-- UI is the verbatim prototype: /legacy/app.css?v=0ede7c1502770282 and /legacy/app.js are untouched. src/main.ts syncs the client document with the API before the app mounts. -->
-<link rel="stylesheet" href="/legacy/app.css">
-</head>
-<body>
-<div id="root"></div>
-<noscript>This interactive journal needs JavaScript enabled.</noscript>
+<link rel="preload" href="../prototype/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#f7f3e9">
+<title>Borough — Midwood | AIA Brooklyn Urbanism Committee</title>
+<meta name="description" content="Explore Midwood’s public spaces with the AIA Brooklyn Urbanism Committee. Read the field guide, prepare a field note and learn about the planned neighborhood assembly.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="B// Borough — Midwood. Room to gather.">
+<meta property="og:description" content="A Midwood field guide and neighborhood assembly from the AIA Brooklyn Urbanism Committee.">
+<meta property="og:image" content="https://www.aiabrooklynurbanism.com/media/midwood/archive-social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="B// Midwood. Room to gather. An illustrated neighborhood assembly.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://www.aiabrooklynurbanism.com/media/midwood/archive-social.jpg">
+<link rel="icon" href="/media/midwood/borough.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/media/midwood/borough-touch.png">
+
+
 <script type="module" src="/src/main.ts"></script>
-</body>
-</html>
+</head>
+<body data-media="/media/midwood/">
+<a class="skip" href="#content">Skip to content</a>
+<header class="mast"><div class="mast-inner wrap">
+<a href="#/home" class="brand" aria-label="Borough · AIA Brooklyn Urbanism Committee home"><img class="archive-lockup" width="153" height="40" src="/media/brand/aia-brooklyn.svg" alt="Borough and AIA Brooklyn"><span class="brand-name">BOROUGH<small>Urbanism Committee Archive</small></span></a>
+<button class="menu" aria-expanded="false" aria-controls="site-nav" type="button"><span class="menu-lines" aria-hidden="true"></span>Menu</button>
+<nav id="site-nav" aria-label="Main navigation">
+<a href="#/home">Home</a><a href="#/sessions">Sessions</a><a href="#/board">Live board</a><a href="#/committee">Committee</a><a href="#/contact">Contact</a>
+</nav>
+</div></header>
+<div class="wrap back-row" hidden><button type="button" class="page-back"><span aria-hidden="true">←</span> Back</button></div>
+<main id="content" tabindex="-1"></main>
+<template id="midwood-board">
+<div class="wrap home session-home">
+<div class="edition"><span><i></i> BROOKLYN, NEW YORK</span><span>MIDWOOD EDITION &nbsp;/&nbsp; 2026</span></div>
+<section class="field-wall" aria-label="Midwood Assembly 001 folder">
+<button class="catalog-tab wall-folder-tab" type="button" aria-expanded="true" aria-controls="home-folder-pages" aria-label="Close Assembly 001 folder">ASSEMBLY 001 <span aria-hidden="true">−</span></button>
+<header class="wall-intro desk-intro">
+<div><div class="kicker"><span class="rule"></span> B// NEIGHBORHOOD FIELDWORK</div>
+<h1>Midwood <em>live board.</em></h1>
+<p>Where do you pause, cross, or meet a neighbor? Put your observation on the Midwood map.</p></div>
+<a class="primary desk-cta" href="#/sessions">Explore Sessions</a>
+</header>
+<div id="home-folder-pages">
+<header class="wall-heading dossier-bar"><div><span>B// Midwood Assembly 001</span><strong>Room to gather</strong></div><div class="wall-folder-actions"><a class="folder-overview" href="#/sessions/FN4A2F37D">Open session folder →</a><a class="wall-mode" href="#/project">Project this board</a></div></header>
+<div class="wall-panels dossier-sheet">
+<section class="wall-map"><header><h2>Session map</h2><span id="wall-status" role="status">Local view</span></header>
+<div class="wall-map-frame"><div id="wall-surface"></div><aside id="wall-reader" tabindex="-1" aria-label="Selected map pin" hidden></aside></div>
+<div class="wall-map-caption"><span id="wall-count" aria-live="polite"></span><label>Show <select id="wall-filter" aria-label="Show map pins"></select></label></div>
+<div class="wall-actions"><a class="primary" href="#/sessions/FN4A2F37D/fieldnotes" target="_blank" rel="noopener">Add a field note ↗</a><a class="under" href="#/sessions/FN4A2F37D/map" target="_blank" rel="noopener">Open map index ↗</a></div>
+<p class="wall-help">Select a pin to read its journal or field note here.</p></section>
+<section class="wall-posters" aria-label="Midwood poster gallery"><header><h2>Poster file</h2><span id="poster-count">1 / 6</span></header>
+<figure><a id="poster-original" href="/media/midwood/event-poster.svg" target="_blank" rel="noopener" aria-label="Open full poster in a new tab"><img id="desk-image" width="1122" height="1402" src="/media/midwood/event-poster.svg" alt="Room to gather. Neighbors gather around a street map." fetchpriority="high"></a>
+<figcaption id="desk-caption">Room to gather</figcaption></figure>
+<div class="poster-controls" role="group" aria-label="Poster playback"><button type="button" data-step="-1" aria-label="Previous poster">←</button><button type="button" id="poster-play">Pause rotation</button><button type="button" data-step="1" aria-label="Next poster">→</button></div></section>
+</div>
+<aside class="upcoming-strip"><strong class="gathering-label">Planned gathering</strong><span>December 15, 2026 · 6:00–7:45 pm ET</span><span>Cortelyou Brooklyn Public Library · <a class="under" target="_blank" rel="noopener" href="https://www.google.com/maps/place/Brooklyn+Public+Library+-+Cortelyou+Branch/@40.6408228,-73.9660138,21z/data=!4m15!1m8!3m7!1s0x89c25b31302f5b9f:0xd624ee91ddc9b973!2s1305+Cortelyou+Rd,+Brooklyn,+NY+11226!3b1!8m2!3d40.6408136!4d-73.9659718!16s%2Fg%2F11bw3zt487!3m5!1s0x89c25b3130a8f089:0x439826a055992076!8m2!3d40.6407953!4d-73.9659493!16s%2Fg%2F1v8gcz8t">1305 Cortelyou Rd. at Argyle Rd., Brooklyn, NY 11226</a></span></aside>
+</div></section>
+</div></template>
+<template id="next-session-folder">
+<a class="catalog-folder next-assembly" href="#/sessions/assembly-002" aria-labelledby="next-assembly-title next-folder-action">
+  <span class="catalog-tab">Assembly 002</span>
+  <span class="proposal-cover" aria-hidden="true"><b>B//</b><i>002</i></span>
+  <div><span class="tag">Open for place suggestions</span><h2 id="next-assembly-title">B// Assembly 002</h2>
+  <p>Which place should we explore next?</p><p class="catalog-date">Location and date to be decided</p>
+  <strong class="file-action" id="next-folder-action">Open Assembly 002 folder</strong></div>
+</a>
+</template><section id="record-workspace" class="wrap" aria-label="Session workspace" hidden></section>
+<footer class="site-colophon"><div class="wrap footer-in">
+  <section class="footer-signature" aria-label="Committee"><a class="footer-brand" href="#/home"><img class="archive-lockup" width="153" height="40" src="/media/brand/aia-brooklyn.svg" alt="Borough and AIA Brooklyn home"></a><strong>AIA Brooklyn Urbanism Committee</strong></section>
+  <nav class="footer-links" aria-label="Footer"><a href="#/sessions">Sessions</a><a href="#/contact">Contact</a><a href="https://aiabrooklyn.org/">AIA Brooklyn ↗</a><a href="https://www.aia.org/">AIA National ↗</a><a href="/sitemap.xml">Sitemap</a><button type="button" id="cookie-settings">Cookie preferences</button></nav>
+</div></footer>
+<section hidden class="cookie-notice" aria-labelledby="cookie-title"><h2 id="cookie-title">Cookies &amp; storage</h2><p>Allow this site to remember bookmarks and activity on this device? Declining keeps them for this visit. We save your choice.</p><button type="button" data-consent="accept">Accept</button> <button type="button" data-consent="decline">Decline</button></section>
+<noscript><p>For participation details, contact urbanism@aiabrooklyn.org. Enable JavaScript to browse the field guide.</p></noscript>
+</body></html>

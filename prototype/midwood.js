@@ -1,0 +1,1603 @@
+/* The canonical public guide. All inserted markup is authored here. Visitor input
+   stays in form fields and is used only to compose the requested email or file. */
+(() => {
+  const main = document.getElementById('content');
+  const media = document.body.dataset.media;
+  const board = document.getElementById('midwood-board');
+  const wallMarkup = board.content.querySelector('.field-wall').outerHTML;
+  const nextAssembly = document.getElementById('next-session-folder').innerHTML;
+  const email = 'urbanism@aiabrooklyn.org';
+  const menu = document.querySelector('.menu');
+  const nav = document.getElementById('site-nav');
+  const places = [
+    {
+      id: 'newkirk', name: 'Newkirk Plaza', topic: 'Transit & storefronts',
+      image: 'newkirk.webp', width: 1107, height: 567,
+      alt: 'View across the subway cut toward the shops and pedestrian deck at Newkirk Plaza.',
+      credit: 'Newkirk Plaza, 2020. NYCity News Service. Detail from the committee’s Field Notes poster.',
+      summary: 'A pedestrian plaza above the trains, between Newkirk and Foster avenues.',
+      body: 'At the northern edge of the atlas study, a station entrance opens onto a shopping plaza. People moving between trains and shops share the deck with neighbors who stop to talk.',
+      prompt: 'Where can you pause here without getting in the way of someone heading for a train?',
+      source: 'Brooklyn Community Board 14', url: 'https://cb14brooklyn.com/newkirk-plaza-video/'
+    },
+    {
+      id: 'hillel', name: 'Hillel Plaza', topic: 'Street to plaza',
+      image: 'hillel.webp', width: 1044, height: 615,
+      alt: 'Road closure barrels and storefronts along Hillel Place during the street’s conversion.',
+      credit: 'Hillel Place during its conversion, 2018. NYC DOT, reproduced in the Midwood atlases.',
+      summary: 'A public space linking the Flatbush Junction shops and the Brooklyn College approach.',
+      body: 'Between Flatbush Avenue and Kenilworth Place, one-day plaza events in 2017 gave neighbors a chance to try a different use of the street. NYC DOT announced the plaza opening in August 2018.',
+      prompt: 'What helps you recognize where the plaza begins, and what invites you to stay?',
+      source: 'NYC Department of Transportation', url: 'https://nycdotprojects.info/hillel-place'
+    },
+    {
+      id: 'avenue-j', name: 'Avenue J', topic: 'Library & everyday routes',
+      image: 'avenue-j.webp', width: 1120, height: 747,
+      alt: 'Interior of Midwood Library before renovation, with readers, bookshelves and the information desk.',
+      credit: 'Midwood Library before renovation. Brooklyn Public Library, reproduced in the neighborhood atlas.',
+      summary: 'Library, shops and station meet along the Avenue J corridor.',
+      body: 'Midwood Library stands at 975 East 16th Street, at Avenue J. Its outdoor plaza was added in 2013. Brooklyn Public Library lists the branch as closed for renovation beginning in May 2026. Check the branch page for current service options.',
+      prompt: 'Where along Avenue J can you sit, meet someone or wait comfortably between errands?',
+      source: 'Brooklyn Public Library', url: 'https://www.bklynlibrary.org/locations/midwood'
+    }
+  ];
+  const people = [
+    ['Catherine Moreno','Committee Co-Chair','Job Captain, Gensler','catherinemorenochavez'],
+    ['Casandra Jones','Committee Co-Chair','Architectural Designer','casandra-jones-50a0321a7'],
+    ['Afreen Anjum Khan','Committee Board Member',"Architectural Lighting Designer & Urban Designer | Int'l Assoc. AIA",'afreen-anjum-khan'],
+    ['Tony Powers','Committee Board Member','Early Professional, Architecture · WSP','tonypowersdesign'],
+    ['Grace Soliman','Committee Board Member','Junior Architect, Emara Ghobrial Architects','grace-soliman-702444187']
+  ];
+
+  const hosted = location.protocol !== 'file:';
+  // Search engines ignore fragments, so every public page also opens from its plain path.
+  const pathRoute = () => hosted ? location.pathname.replace(/\/index\.html$/,'/').replace(/(.)\/+$/,'$1') : '/';
+  const route = () => location.hash.slice(1) || pathRoute();
+  const workspace = hosted ? '/session-workspace.html' : 'session-workspace.html';
+  const connected = () => document.body.dataset.connected === 'true';
+  function kicker(label) { return '<div class="kicker"><span class="rule"></span>'+label+'</div>'; }
+  function image(p, lazy = true) {
+    return '<img src="'+media+p.image+'" width="'+p.width+'" height="'+p.height+'" alt="'+p.alt+'"'+(lazy?' loading="lazy"':'')+'>';
+  }
+  function edition(label) {
+    const location=label==='COMMITTEE'?'BROOKLYN, NEW YORK':'MIDWOOD, BROOKLYN';
+    return '<div class="edition"><span><i></i> '+location+'</span><span>'+label+'</span></div>';
+  }
+  function intro(label, title, copy) {
+    return '<header class="intro">'+kicker(label)+'<h1 class="page-title">'+title+'</h1><p class="lede">'+copy+'</p></header>';
+  }
+  function page(label, body) {
+    return '<div class="wrap inner">'+edition(label)+body+'</div>';
+  }
+  const sessionCode = 'FN4A2F37D';
+  const folderPath = '/sessions/'+sessionCode;
+  const fileHref = (section = '', detail = '') =>
+    '#'+folderPath+(section ? '/'+section : '')+(detail ? '/'+encodeURIComponent(detail) : '');
+  const sections = [
+    ['','About the session'], ['map','Session map'], ['fieldnotes','Field notes'], ['journal','Journal'],
+    ['atlas','Atlas'], ['assembly','Assembly'], ['records','Records & archives']
+  ];
+  function sessionCollage(openImage=false) {
+    const photo=`<img src="${media}gate-and-street.webp" width="1485" height="794" alt="Collage of the Brooklyn College gate, neighbors at a table, and inset photographs of campus and school life.">`;
+    return `<figure class="session-collage">${openImage?`<a href="${media}gate-and-street.webp" aria-label="Enlarge Between the Gate and the Street">${photo}</a>`:photo}
+      <figcaption><strong>Between the Gate and the Street</strong><span>Midwood neighborhood atlas · AI-assisted interpretive collage with documentary insets.</span></figcaption></figure>`;
+  }
+  const posters = [
+    ['event-poster.svg','Room to gather','Neighbors mark places on a map at a neighborhood mixer.'],
+    ['neighborhood-knowledge.webp','Your neighborhood. Your knowledge.','A drawing of a Brooklyn block shows storefronts, a crossing and places to sit.'],
+    ['public-place.webp','What makes a place public?','A bench, bus stop and sidewalk illustrate places to sit, enter and belong.'],
+    ['newkirk-field-notes.webp','Newkirk. Pass through. Stay a while.','A photograph of Newkirk Plaza highlights the red railing above the train tracks.'],
+    ['collective-work.webp','The city is a collective work.','A red silhouette walks past a monochrome storefront beside bold poster lettering.'],
+    ['assembly-notebook.svg','Room to gather · Notebook edition','A spiral-bound event poster shows neighbors discussing a map. The printed QR box is a placeholder.']
+  ];
+  let posterIndex=0, posterTimer, playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function showBoard(projecting=false) {
+    main.innerHTML=projecting?'<div class="wrap projection"><h1 class="visually-hidden">Midwood session board</h1>'+wallMarkup+'</div>':board.innerHTML;
+    if(projecting){
+      const back=main.querySelector('.wall-mode');
+      back.href='#/board';back.textContent='Exit projector view';
+    }else{
+      const tab=main.querySelector('.wall-folder-tab');
+      const pages=main.querySelector('#home-folder-pages');
+      tab.onclick=()=>{
+        pages.hidden=!pages.hidden;
+        tab.setAttribute('aria-expanded',String(!pages.hidden));
+        tab.setAttribute('aria-label',(pages.hidden?'Open':'Close')+' Assembly 001 folder');
+        tab.querySelector('span').textContent=pages.hidden?'+':'−';
+      };
+    }
+    const art=main.querySelector('#desk-image'),play=main.querySelector('#poster-play');
+    function turn(step){
+      posterIndex=(posterIndex+step+posters.length)%posters.length;
+      const [file,title,alt]=posters[posterIndex];
+      art.src=media+file;art.alt=title+'. '+alt;
+      main.querySelector('#poster-original').href=art.src;
+      main.querySelector('#desk-caption').textContent=title;
+      main.querySelector('#poster-count').textContent=(posterIndex+1)+' / '+posters.length;
+    }
+    function schedule(){
+      clearInterval(posterTimer);
+      play.textContent=playing?'Pause rotation':'Play rotation';
+      if(playing)posterTimer=setInterval(()=>{if(!document.hidden)turn(1)},7000);
+    }
+    main.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{turn(Number(b.dataset.step));schedule()});
+    play.onclick=()=>{playing=!playing;schedule()};
+    turn(0);schedule();
+    main.querySelector('#wall-surface').innerHTML=surface('')+sourceLine();
+    const filter=main.querySelector('#wall-filter');
+    filter.innerHTML=choices([['','All pins'],['Journal','Journal'],...Object.keys(topics).map(t=>[t,t])]);
+    const reader=main.querySelector('#wall-reader');
+    let chosen;
+    const closeReader=()=>{reader.hidden=true;chosen?.focus({preventScroll:true});};
+    reader.addEventListener('keydown',e=>{if(e.key==='Escape')closeReader()});
+    main.querySelector('#wall-surface').onclick=event=>{
+      const pin=event.target.closest('.map-pin');
+      if(!pin || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+      const p=items().find(item=>pin.hash===fileHref(item.category==='Journal'?'journal':'fieldnotes',item.category==='Journal'?item.id:'pin-'+item.id));
+      if(!p)return;
+      event.preventDefault();chosen=pin;
+      reader.innerHTML='<button type="button" aria-label="Close map pin">×</button><strong>'+escape(p.name)+'</strong><small>'+escape(p.category)+'</small><p>'+escape(p.body||p.note)+'</p><a class="under" href="'+pin.hash+'" '+(connected()?'target="_blank" rel="noopener"':'')+'>'+ (p.category==='Journal'?'Open journal page':'Open field note')+'</a>';
+      reader.hidden=false;reader.querySelector('button').onclick=closeReader;
+      reader.focus({preventScroll:true});
+    };
+    filter.onchange=()=>{reader.hidden=true;updateWall()};
+    updateWall();
+  }
+  function crumbs(inFolder, current) {
+    const items = ['<a href="#/home">Home</a>'];
+    items.push(inFolder?'<a href="#/sessions">Sessions</a>':'<span aria-current="page">Sessions</span>');
+    if(inFolder) items.push(current ? '<a href="'+fileHref()+'">Room to gather</a>' : '<span aria-current="page">Room to gather</span>');
+    if(current) items.push('<span aria-current="page">'+current+'</span>');
+    return '<nav class="trail" aria-label="Breadcrumb">'+items.join('<span aria-hidden="true">/</span>')+'</nav>';
+  }
+  function collection() {
+    return '<div class="wrap collection">'+crumbs(false,'')+
+      intro('B// SESSION COLLECTION','Sessions<em>.</em>','Choose a gathering to open its project folder. Each folder keeps the research, photographs and conversation with the session they belong to.')+
+      `<a class="catalog-folder" href="${fileHref()}"><span class="catalog-tab">ASSEMBLY 001</span>
+      ${sessionCollage()}<div><span class="tag">Planned gathering</span><h2>Midwood.</h2>
+      <p>Room to gather · A neighborhood mixer and public-space conversation.</p><p class="catalog-date">December 15, 2026 · 6:00–7:45 pm ET · Cortelyou Brooklyn Public Library</p>
+      <strong class="file-action">Open Midwood folder</strong></div></a>
+      <nav class="session-entry-links" aria-label="Ways to participate in Midwood">
+        <a class="map-entry-link" href="${fileHref('map')}"><strong>Explore anytime</strong><span>Open the street map →</span></a>
+        <a class="map-entry-link" href="${fileHref('assembly')}"><strong>At the session start</strong><span>Open the assembly →</span></a>
+      </nav>${nextAssembly}<div id="more-sessions"></div><section class="committee-access" id="committee-access"></section></div>`;
+  }
+  function folderNavigation(root, tabs, section) {
+    const links=tabs.filter(([key])=>key && key!=='assembly')
+      .map(([key,title])=>`<a href="${root}/${key}" ${section===key?'aria-current="page"':''}>${title}</a>`).join('');
+    const assembly=tabs.some(([key])=>key==='assembly');
+    return `<nav class="dossier-tabs" aria-label="Session materials">
+      <div class="folder-group anytime" role="group" aria-label="Explore anytime"><strong class="folder-timing" aria-hidden="true">Explore anytime</strong><div class="folder-links">${links}</div></div>
+      ${assembly?`<a class="assembly-tab" href="${root}/assembly" ${section==='assembly'?'aria-current="page"':''}>
+        <span class="assembly-when">When we meet</span><strong>${section==='assembly'?'Assembly':'Open Assembly'}</strong><span class="assembly-arrow" aria-hidden="true">→</span></a>`:''}</nav>`;
+  }
+  function folder(section, body) {
+    const active = sections.find(([key])=>key===section);
+    return `<div class="wrap dossier">${crumbs(true,section ? active[1] : '')}
+      <div class="dossier-bar"><div><span>B// Assembly 001</span><strong>Room to gather</strong></div><a href="${fileHref()}" ${section===''?'aria-current="page"':''}>About the session</a></div>
+      ${folderNavigation(fileHref(),sections,section)}
+      <div class="dossier-sheet">${body}</div></div>`;
+  }
+  const proposalPath = '/sessions/assembly-002';
+  const suggestion = { place:'', reason:'' };
+  function proposalFolder(section) {
+    const root = '#'+proposalPath;
+    const writing = section==='suggest';
+    const heading = 'B// Assembly 002';
+    const sheet = writing
+      ? intro('PLACE SUGGESTION','Suggest a <em>place.</em>','Tell the Urbanism Committee where to look. You can review your suggestion in your email app before sending it.')+
+        `<form class="proposal-form"><label for="proposal-place">Place or nearest cross streets</label>
+        <input id="proposal-place" name="place" required maxlength="160" autocomplete="off">
+        <label for="proposal-reason">What should we notice there? (optional)</label>
+        <textarea id="proposal-reason" name="reason" rows="4" maxlength="1200"></textarea>
+        <button class="primary" type="submit">Open email draft</button></form>`
+      : intro('ABOUT THE NEXT ASSEMBLY','Which place should we <em>explore next?</em>','Think of a corner you cross, a plaza where you linger, or a gathering place more neighbors should know.')+
+        `<p>The location and date for Assembly 002 are open. Suggest a place in your neighborhood and tell us what makes it worth a closer look.</p>
+        <a class="primary" href="${root}/suggest">Write a place suggestion</a>`;
+    const tabs = [['','About this assembly'],['suggest','Place suggestion']];
+    main.innerHTML = `<div class="wrap dossier"><nav class="trail" aria-label="Breadcrumb"><a href="#/home">Home</a> / <a href="#/sessions">Sessions</a> / ${writing?'<a href="'+root+'">Assembly 002</a> / <span aria-current="page">Place suggestion</span>':'<span aria-current="page">Assembly 002</span>'}</nav>
+      <div class="dossier-bar"><div><span>${heading}</span><strong>Where next?</strong></div></div>
+      <nav class="dossier-tabs" aria-label="Assembly 002 materials"><div class="folder-group"><strong class="folder-timing">Explore anytime</strong><div class="folder-links">
+      ${tabs.map(([key,label])=>`<a href="${root}${key?'/'+key:''}" ${section===key?'aria-current="page"':''}>${label}</a>`).join('')}
+      </div></div></nav><section class="dossier-sheet">${sheet}</section></div>`;
+    if (!writing) return;
+    const form = main.querySelector('.proposal-form');
+    for (const key of Object.keys(suggestion)) form.elements[key].value = suggestion[key];
+    form.addEventListener('input', () => {
+      suggestion.place = form.elements.place.value;
+      suggestion.reason = form.elements.reason.value;
+      form.elements.place.setCustomValidity('');
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const place = form.elements.place.value.trim();
+      if (!place) {
+        form.elements.place.setCustomValidity('Enter a place or cross streets.');
+        form.elements.place.reportValidity();
+        return;
+      }
+      const reason = form.elements.reason.value.trim();
+      const body = 'The place I suggest: '+place+(reason?'\n\nWhat I would like us to notice: '+reason:'');
+      location.href = 'mailto:'+email+'?subject=Assembly%20002%20place%20suggestion&body='+encodeURIComponent(body);
+    });
+  }
+  function overview() {
+    return `<div class="brief"><div>${kicker('ABOUT THE SESSION')}<h1 class="page-title">Room to <em>gather.</em></h1>
+      <p class="lede">A neighborhood mixer and public-space conversation. Bring a place you know, mark it on the shared map and tell your neighbors what makes it work.</p>
+      <dl class="factlist"><div><dt>Status</dt><dd>Planned assembly</dd></div><div><dt>When</dt><dd>Tuesday, December 15, 2026<br>6:00–7:45 pm, New York time</dd></div>
+      <div><dt>Where</dt><dd>Cortelyou Brooklyn Public Library<br><a class="under" target="_blank" rel="noopener" href="https://www.google.com/maps/place/Brooklyn+Public+Library+-+Cortelyou+Branch/@40.6408228,-73.9660138,21z/data=!4m15!1m8!3m7!1s0x89c25b31302f5b9f:0xd624ee91ddc9b973!2s1305+Cortelyou+Rd,+Brooklyn,+NY+11226!3b1!8m2!3d40.6408136!4d-73.9659718!16s%2Fg%2F11bw3zt487!3m5!1s0x89c25b3130a8f089:0x439826a055992076!8m2!3d40.6407953!4d-73.9659493!16s%2Fg%2F1v8gcz8t">1305 Cortelyou Rd. at Argyle Rd., Brooklyn, NY 11226</a></dd></div></dl>
+      <div class="actions"><a class="primary" href="${fileHref('assembly')}">Start with the assembly</a><a class="under" href="${fileHref('map')}">Explore the map anytime</a></div></div>
+      <div>${sessionCollage(true)}<a class="under" href="${media}event-poster.svg">View the Assembly 001 event poster</a></div></div>
+      <section class="file-samples"><h2>Inside this folder</h2><div class="samples-grid">
+      ${[['journal','newkirk.webp','Journal','Three illustrated place studies'],['atlas','neighborhood-map.webp','Atlas','Maps and original research walls'],['assembly','hillel.webp','Assembly','Discussion and site photographs']].map(([key,img,title,caption])=>`<a href="${fileHref(key)}"><img loading="lazy" src="${media}${img}" alt=""><div><strong>${title}</strong><span>${caption}</span></div></a>`).join('')}
+      </div></section>`;
+  }
+  function photos(id) {
+    const current = places.find(p=>p.id===id) || places[0];
+    const at=places.indexOf(current);
+    const next=places[(at+1)%places.length], previous=places[(at+places.length-1)%places.length];
+    return '<h2 class="feature-head" id="assembly-photos">Site photographs</h2>'+
+      `<div class="photo-view"><figure class="plate">${image(current,false)}<figcaption>${current.credit}</figcaption></figure>
+      <section><div class="sheet-label">Photograph <span>${at+1} / ${places.length}</span></div><h2>${current.name}</h2>
+      <p>${current.summary}</p><a class="under" href="${fileHref('journal',current.id)}">Read the journal page</a>
+      <div class="photo-controls"><a href="${fileHref('assembly',previous.id)}">Previous photo</a><a href="${fileHref('assembly',next.id)}">Next photo</a></div>
+      <nav class="contact-sheet" aria-label="Choose a site photo">${places.map(p=>`<a href="${fileHref('assembly',p.id)}" ${p===current?'aria-current="page"':''}><img src="${media}${p.image}" alt=""><span>${p.name}</span></a>`).join('')}</nav></section></div>`;
+  }
+  function guide(id) {
+    const p = places.find(place => place.id === id) || places[0];
+    const index = places.indexOf(p);
+    const tabs = places.map(place => `<a href="${fileHref("journal",place.id)}" ${place===p?'aria-current="page"':''}>${place.name}</a>`).join('');
+    const neighbor = (offset,label) => {
+      const target=places[index+offset];
+      return target ? `<a href="${fileHref("journal",target.id)}">${label}</a>` : '<span></span>';
+    };
+    return (intro('B// FIELDWORK','Midwood <em>field journal.</em>',
+      'Open a place tab, turn through the field pages and keep your own observations in the notepad.')+
+      `<div class="journal-cover"><nav class="guide-picker folder-tabs" aria-label="Choose a journal page">${tabs}<a class="pad-tab" href="${fileHref("fieldnotes","notepad")}">My notepad</a></nav>
+      <article class="spread"><div class="rings" aria-hidden="true"></div>
+      <div class="journal-photo"><div class="sheet-label">Field guide <span>Midwood</span></div>
+      <figure class="plate">${image(p,false)}<figcaption>${p.credit}</figcaption></figure>
+      <div class="sheet-label bottom-label">B// Fieldwork <span>Brooklyn</span></div></div>
+      <section class="journal-text detail"><div class="sheet-label">${p.topic}<span>${String(index+1).padStart(2,'0')} / 03</span></div>
+      <h2>${p.name}</h2><p>${p.summary}</p><p>${p.body}</p>
+      <div class="prompt"><b>In the margin</b><p>${p.prompt}</p></div>
+      <div class="actions"><a class="primary" href="${fileHref("map",p.id)}">Find on session map</a><a class="under" href="${fileHref("fieldnotes",p.id)}">Write about this place</a></div>
+      <p class="source-line">Source · <a href="${p.url}">${p.source}</a></p></section></article>
+      <nav class="page-turn" aria-label="Turn journal pages">${neighbor(-1,'Previous page')}<span>Page ${index+1} of 3</span>${neighbor(1,'Next page')}</nav></div>
+      `);
+  }
+  const pillars = [
+      ['The Right to the City','Henri Lefebvre, 1968','Collective power to shape urban life.','Who gets to decide what happens to the places we share?'],
+      ['The Everyday City','Jane Jacobs, 1961','Sidewalks, encounters, local knowledge.','Where do you stop to talk on a walk you make every day?'],
+      ['Spatial Justice','Edward Soja, 2010','Who benefits? Who is excluded?','Who can use this space comfortably, and what gets in the way for others?'],
+      ['Collective Knowledge','Kevin Lynch, 1960','Mapping how people perceive place.','What landmark would you use to give a neighbor directions?'],
+      ['Meaningful Participation','Sherry Arnstein, 1969','Public input must influence decisions.','What decision should residents help make, and how will they hear what happened?']
+    ];
+  const streetStops = [
+    ['The bench',90,'I take my sketchbook out here. The first thing I draw is the bench. Then I trace the patch of shade that makes someone want to sit on it. Who chose to put it here, and who gets a say if it moves?'],
+    ['The storefront',285,'Under the shop awning, I pause to greet two neighbors. A brief encounter can tell us something a street plan misses. Our field notes make room for those everyday observations.'],
+    ['The crossing',435,'At the curb I watch a neighbor steer a stroller down the ramp. A few inches of level change can shape an entire route. We ask who can cross comfortably and where the street makes that harder.'],
+    ['The landmark',642,'I give directions by pointing to the rooftop water tank. On a shared map, neighbors can record the landmarks they use to find their way.'],
+    ['The meeting room',838,'I reach a room where neighbors are gathered around a map. Which crossing should the committee study next? Our aim is to record what residents ask for and return to those priorities.']
+  ];
+  function guideDrawing(){
+    return `<svg aria-hidden="true" viewBox="0 -5 44 75"><g stroke="#382d23" stroke-linecap="round" stroke-linejoin="round">
+        <g class="walk-leg back"><path fill="#665a4a" d="M17 38l9 1 1 12 7 10-4 3-10-12z"/><path fill="#302d29" d="M30 62l4-2 4 3 3 1-1 2-9-1z"/></g>
+        <g class="walk-leg front"><path fill="#484b43" d="M13 37l10 2-4 15-8 10-4-2 7-13z"/><path fill="#322f2b" d="M7 61l5 2 4 2 1 2H4z"/></g>
+        <path fill="#6d7460" d="M13 18q5-5 10 0l4 12-1 12q-8 2-16-1l1-14z"/><path fill="none" d="M14 36l6 1m-8 3l10 1"/>
+        <path fill="#b27a50" d="M17 8q0-5 7-4 5 1 4 6l3 3-3 1q0 5-6 4l-4-2z"/>
+        <path fill="#382d23" d="M17 7l7-1-2 4-3 1 1 4-3-1z"/><g class="walk-cap">
+          <path fill="#a62232" d="M12.5 7.4l.5-5.9q.4-4.8 7.9-5.2 6.6-.3 9 4.5l1.1 5.3-9.1 1.8z"/>
+          <path fill="none" stroke="#d57272" stroke-width=".6" d="M15.4.7q1-2.2 3.6-2.9"/>
+          <path fill="#7c1d2a" stroke-width=".8" d="M12.5 7.4q9.1-2 18.5-2.2l7 .3q2.1.4.3 1.5l-7.1 1.4-4.5-.9-14.2 1.1z"/>
+          <text x="21.8" y="4.5" text-anchor="middle" fill="#fff9e9" stroke="none" font-family="Figtree,Arial,sans-serif" font-size="6.3" font-weight="800" textLength="16.1" lengthAdjust="spacingAndGlyphs">AIA BK</text>
+        </g>
+        <path fill="none" d="M22 10l4-.2m0-.8h3l-.4 2.2h-2.5z"/><path stroke="#cf982f" stroke-width="1.7" d="M17 12l4-4"/>
+        <path fill="#ad2527" d="M16 16l8 2-1 3-5-1-8 9-3-2 8-8z"/>
+        <path stroke="#4b3929" stroke-width="2" d="M23 20L12 35"/><path fill="#c39c69" d="M6 30l12 2-1 11-12-2z"/><path fill="#d9b887" d="M6 30l12 2-1 5-11-2z"/>
+        <g class="walk-arm"><path fill="#dca87e" d="M25 27l7-1 3-2 1 1-2 2 3-1 .4 2-4 2-8 1z"/><path fill="#747b66" d="M18 20q3-2 5 1l3 6-1 5-5-3z"/></g>
+      </g></svg>`;
+  }
+  function walkOpening(){
+    return `<section class="about-walk field-book" data-panel aria-label="Midwood field sketchbook"><div class="journal-volume"><svg class="journal-wire" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="binding-metal" x1="0" x2=".35" y1="0" y2="1">
+            <stop stop-color="#303331"/><stop offset=".23" stop-color="#95978b"/><stop offset=".36" stop-color="#eee8d4"/><stop offset=".53" stop-color="#73776e"/><stop offset=".8" stop-color="#44473e"/><stop offset="1" stop-color="#a9a798"/>
+          </linearGradient>
+          <pattern id="journal-coils" width="42" height="33" patternUnits="userSpaceOnUse">
+            <ellipse cx="32" cy="22" rx="5.5" ry="5" fill="#ad9b79"/>
+            <ellipse cx="32" cy="21.5" rx="4.1" ry="3.7" fill="#322e29"/>
+            <path d="M15 6C1 4 1 13 9 18S27 26 33 23" fill="none" stroke="#291f24" stroke-width="5.5" opacity=".40"/>
+            <path d="M15 4C2 2 1 11 9 16S27 24 32 21.5" fill="none" stroke="#393b33" stroke-width="5" stroke-linecap="round"/>
+            <path d="M15 4C2 2 1 11 9 16S27 24 32 21.5" fill="none" stroke="url(#binding-metal)" stroke-width="3.5" stroke-linecap="round"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#journal-coils)"/>
+      </svg><header class="book-cover">
+      <div class="cover-imprint"><img src="${media}borough.svg" width="80" height="80" alt="B// Borough"><span>AIA Brooklyn<br>Urbanism Committee</span></div>
+      <div class="cover-title"><span>Midwood field sketchbook</span><h1>Who gets to linger <em>on this block?</em></h1></div>
+      <div class="cover-guide"><img class="cover-art" src="${media}hero.webp" width="986" height="529" alt="Neighbors gather around a red table to mark places on a street map."><div class="cover-voice"><div class="guide-portrait" role="img" aria-label="Your illustrated AIA Brooklyn guide">${guideDrawing()}</div><p>“I drew the bench first. Then I noticed the shade. Which one made me stop?”</p></div></div>
+      <div class="cover-actions"><button type="button" class="guide-start" aria-expanded="false" aria-controls="neighborhood-walk">Take the walk <span aria-hidden="true">→</span></button><a href="${fileHref()}">Open the Midwood folder</a></div>
+      </header>${streetWalk()}
+      <section class="journal-back" hidden aria-labelledby="journal-end-title">
+        <div class="back-imprint"><img src="${media}borough.svg" alt="B// Borough" width="64" height="64"><span>AIA Brooklyn<br>Urbanism Committee</span></div>
+        <div class="back-invitation"><h2 id="journal-end-title" tabindex="-1">Join a session.</h2>
+          <p>Bring a question from the walk to a neighborhood assembly.</p>
+          <a class="back-sessions" href="#/sessions">Go to Sessions <span aria-hidden="true">→</span></a></div>
+        <div class="back-controls"><button type="button" data-back-previous>← Previous stop</button><button type="button" data-front-cover>Front cover</button></div>
+      </section></div></section>`;
+  }
+  const streetDetails=[
+      ['A seat in the shade',12,66,95,198],
+      ['The awning edge',265,310,323,157],
+      ['Curb to crossing',402,457,477,205],
+      ['A shared landmark',631,665,615,31],
+      ['A map on the wall',757,813,795,171]
+    ];
+  const streetCrops=['18 135 115 70','245 143 116 70','359 153 120 73','555 5 108 66','754 127 165 101'];
+  function walkLeaves(){
+    return streetStops.map(([place,,story],at)=>{
+      const [title,credit]=pillars[at];
+      const [annotation]=streetDetails[at];
+      return `<div class="journal-leaf"${at===0?'':' inert aria-hidden="true"'}><figure class="walk-study"><div class="book-detail-window">${at===0?'<img src="'+media+'bench-field-study.svg" width="460" height="285" alt="Bench study with notes on the shade and cast-iron feet.">':'<svg aria-hidden="true" viewBox="'+streetCrops[at]+'"><image href="'+media+'neighborhood-section.svg?v=39ef25bfa0" width="940" height="240"/></svg>'}</div><figcaption>${annotation}<button type="button" class="guide-zoom" aria-pressed="false">Close-up</button></figcaption></figure><div class="walk-study-text"><div class="sheet-label">Stop ${at+1} of 5 · ${place}<span>${credit}</span></div><h2>${title}</h2><p>${story}</p></div></div>`;
+    }).join('');
+  }
+  function streetWalk(){
+    return `<section id="neighborhood-walk" class="street-walk" inert aria-hidden="true" aria-label="Illustrated neighborhood walk">
+      <div class="walk-caption"><h1 class="open-book-title" tabindex="-1">Walk with an AIA Brooklyn member</h1><div class="book-tools"><button type="button" class="walk-play"></button><button type="button" class="book-close">Close book</button></div></div>
+      <div class="walk-viewport"><div class="walk-canvas"><div class="walk-elevation"><img src="${media}neighborhood-section.svg?v=39ef25bfa0" width="940" height="240" alt="An imagined Brooklyn block in sectional elevation, from a bench and shopfront across a street to a water tank and a cutaway meeting room.">
+      <svg class="walk-atmosphere" viewBox="0 0 940 240" aria-hidden="true">
+        <g class="walk-birds" fill="none" stroke="#586456" stroke-width="1.3" stroke-linecap="round">
+          <path d="M0 0q4-2 6 1 1-4 6-5m8 8q3-2 5 1 2-4 5-4m-17 9q3-2 5 1 1-3 5-4"/>
+        </g>
+        <g class="walk-falling-leaf"><path d="M-3 0q2-4 7-3-1 5-7 3" fill="#937d4f"/><path d="m-4 1 6-3" stroke="#635e40" stroke-width=".7"/></g>
+        <g transform="translate(345 170)"><g class="walk-shop-sign"><path d="M-4 5 0 0l4 5" fill="none" stroke="#645847" stroke-width=".75"/><rect x="-5" y="5" width="10" height="6" rx=".6" fill="#eee1c4" stroke="#695c49" stroke-width=".6"/><path d="M-3 8h6" stroke="#995848"/></g></g>
+        <circle class="walk-signal" cx="371.5" cy="149.8" r="1.8" fill="#bdd6a3"/>
+        <path class="walk-lamp" d="M849 160h14l13 31h-40z" fill="#f9d38b" opacity=".3"/>
+      </svg>
+      <svg class="walk-detail-line" viewBox="0 0 940 240" aria-hidden="true"><path/><circle r="2.4"/><text/></svg>
+      <div class="walk-person" role="img" aria-label="AIA Brooklyn member wearing a red AIA BK cap">${guideDrawing()}</div>
+      </div><div class="walk-stops">${streetStops.map(([place,x],i)=>`<button type="button" style="left:${100*x/940}%" data-stop="${i}" aria-label="Stop ${i+1}, ${place}"><b>${i+1}</b>${place}</button>`).join('')}</div></div></div>
+      <div class="welcome-sheet"><div class="welcome-reading" aria-live="polite" aria-atomic="true">${walkLeaves()}</div>
+      <div class="welcome-controls"><button type="button" data-turn="-1" aria-label="Previous page">←</button><button type="button" data-turn="1">Next stop →</button><a href="#/sessions">Browse assemblies →</a></div></div></section>`;
+  }
+  function bindStreetWalk(dialog,saved){
+    const canvas=dialog.querySelector('.walk-canvas');
+    const leaves=canvas.closest('.street-walk').querySelectorAll('.journal-leaf');
+    const walker=canvas.querySelector('.walk-person'), play=dialog.querySelector('.walk-play');
+    const stops=dialog.querySelectorAll('.walk-stops button');
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const elevation=canvas.querySelector('.walk-elevation');
+    let at=-1, timer, strideTimer;
+    function pause(){
+      clearInterval(timer);timer=undefined;play.textContent='Play walk';canvas.dataset.playing='false';
+      dialog.querySelector('.welcome-reading').setAttribute('aria-live','polite');
+    }
+    function paintStop(at){
+      const [,x]=streetStops[at];
+      const [annotation,left,elbow,px,py]=streetDetails[at];
+      const leader=canvas.querySelector('.walk-detail-line');
+      leader.querySelector('path').setAttribute('d',`M${left} 31H${elbow}L${px} ${py}`);
+      const dot=leader.querySelector('circle');dot.setAttribute('cx',px);dot.setAttribute('cy',py);
+      const label=leader.querySelector('text');label.setAttribute('x',left);label.setAttribute('y',26);label.textContent=annotation;
+      canvas.dataset.scene=String(at+1);
+      walker.style.left=100*x/940+'%';
+      walker.dataset.stop=String(at+1);
+      walker.classList.add('walking');clearTimeout(strideTimer);
+      strideTimer=setTimeout(()=>walker.classList.remove('walking'),1250);
+      stops.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===at)));
+      leaves.forEach((leaf,i)=>{
+        leaf.inert=i!==at;
+        if(i===at)leaf.removeAttribute('aria-hidden');else leaf.setAttribute('aria-hidden','true');
+      });
+
+    }
+    function start(){
+      clearInterval(timer);
+      play.textContent='Pause walk';canvas.dataset.playing='true';
+      dialog.querySelector('.welcome-reading').setAttribute('aria-live','off');
+      timer=setInterval(()=>{
+        if(document.hidden)return;
+        turnTo(at+1);
+      },7000);
+    }
+    function chooseStop(index){
+      turnTo(index);
+      if(timer)start();
+    }
+    elevation.onclick=event=>{
+      const bounds=elevation.getBoundingClientRect();
+      const x=(event.clientX-bounds.left)*940/bounds.width;
+      // Use the building and curb edges as the boundaries of each scene.
+      const selected=[132,365,528,752,Infinity].findIndex(edge=>x<edge);
+      chooseStop(selected);
+    };
+    const cover=dialog.querySelector('.book-cover'), spread=dialog.querySelector('.street-walk');
+    const opener=cover.querySelector('.guide-start'), heading=spread.querySelector('.open-book-title');
+    const volume=cover.parentElement, back=volume.querySelector('.journal-back');
+    const nextButton=spread.querySelector('[data-turn="1"]'), last=streetStops.length;
+    const readingPanel=spread.querySelector('.welcome-reading');
+    let animation, stage;
+    function clearTurn(){
+      animation?.cancel();animation=null;stage?.remove();stage=null;
+    }
+    function pageAt(index){return index<0?cover:index===last?back:spread;}
+    function paperCopy(surface){
+      const copy=surface.cloneNode(true);
+      copy.removeAttribute('id');
+      copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+      copy.classList.add('journal-paper-copy');
+      return copy;
+    }
+    function turnTo(index,animate=true){
+      if(index===at || index< -1 || index>last)return;
+      clearTurn();
+      const old=pageAt(at),forward=index>at, oldFocus=old.contains(document.activeElement);
+      const incoming=pageAt(index);
+      const notesOnly=old===spread && incoming===spread;
+      const outgoing=!animate || reduced.matches?null:paperCopy(notesOnly?leaves[at]:old);
+      at=index;
+      const reading=at>=0 && at<last;
+      dialog.classList.toggle('book-is-open',at>=0);
+      cover.inert=at!==-1;cover.classList.toggle('cover-turned',at!==-1);
+      spread.inert=!reading;
+      if(reading)spread.removeAttribute('aria-hidden');else spread.setAttribute('aria-hidden','true');
+      back.hidden=at!==last;
+      opener.setAttribute('aria-expanded',String(at>=0));
+      if(reading){
+        paintStop(at);
+        nextButton.textContent=at===last-1?'Back cover →':'Next stop →';
+      }else pause();
+      if(oldFocus && (old!==incoming || document.activeElement.closest('[inert]'))){
+        (at<0?opener:at===last?back.querySelector('h2'):heading).focus({preventScroll:true});
+      }
+      if(!outgoing)return;
+      stage=document.createElement('div');stage.className='journal-turn-stage';
+      stage.inert=true;stage.setAttribute('aria-hidden','true');
+      if(index===last){
+        const mark=document.createElement('span');mark.className='closing-hourglass';
+        mark.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14M5 21h14M7 3c0 5 2 6 5 9-3 3-5 4-5 9m10-18c0 5-2 6-5 9 3 3 5 4 5 9"/><path d="m9 7 3 3 3-3zm0 12 3-3 3 3z" fill="currentColor" stroke="none"/></svg>';
+        stage.append(mark);
+      }
+      stage.append(outgoing);
+      const sheet=forward?outgoing:paperCopy(notesOnly?leaves[index]:incoming);
+      if(!forward)stage.append(sheet);
+      (notesOnly?readingPanel:volume).append(stage);
+      const frames=[
+        {transform:'rotateY(0deg)',filter:'brightness(1)'},
+        {transform:'rotateY(-38deg)',filter:'brightness(.94)',offset:.43},
+        {transform:'rotateY(-92deg)',filter:'brightness(.73)'}
+      ];
+      animation=sheet.animate(frames,{duration:560,easing:'ease-in-out',direction:forward?'normal':'reverse',fill:'both'});
+      animation.onfinish=clearTurn;
+    }
+    readingPanel.onclick=event=>{
+      const zoom=event.target.closest('.guide-zoom');
+      if(!zoom)return;
+      const enlarged=zoom.getAttribute('aria-pressed')!=='true';
+      zoom.setAttribute('aria-pressed',String(enlarged));
+      zoom.closest('figure').classList.toggle('enlarged',enlarged);
+    };
+    opener.onclick=()=>{
+      if(at!==-1)return;
+      turnTo(0);if(!reduced.matches)start();
+      heading.focus({preventScroll:true});
+      dialog.scrollIntoView({block:'start'});
+    };
+    spread.querySelector('.book-close').onclick=()=>{turnTo(-1);opener.focus({preventScroll:true});};
+    back.querySelector('[data-back-previous]').onclick=()=>turnTo(last-1);
+    back.querySelector('[data-front-cover]').onclick=()=>turnTo(-1);
+    play.onclick=()=>timer?pause():start();
+    stops.forEach(b=>b.onclick=()=>chooseStop(Number(b.dataset.stop)));
+    dialog.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>chooseStop(at+Number(b.dataset.turn)));
+    pause();
+    const motionChanged=()=>{clearTurn();pause();};
+    reduced.addEventListener('change',motionChanged);
+    if(saved && Number.isInteger(saved.at)){
+      turnTo(saved.at,false);
+      if(saved.zoom && at>=0 && at<last)leaves[at].querySelector('.guide-zoom')?.click();
+      if(saved.playing && !reduced.matches && at>=0 && at<last)start();
+    }
+    const dispose=()=>{clearTurn();pause();clearTimeout(strideTimer);reduced.removeEventListener('change',motionChanged);};
+    dispose.snapshot=()=>({at,playing:Boolean(timer),zoom:leaves[at]?.querySelector('.guide-zoom')?.getAttribute('aria-pressed')==='true'});
+    return dispose;
+  }
+  function home() {
+    const formats = [
+      {name:'Field Notes', key:'map', title:'A pause at Newkirk Plaza', copy:'Trains pass below the plaza. Above them, neighbors share a pedestrian deck with people heading to the shops or the station. Where is there room to stop?', action:'View field notes', image:places[0].image, alt:places[0].alt, credit:places[0].credit},
+      {name:'Urban Index', key:'atlas', title:'Midwood, mapped', copy:'Trace the relationship between subway entrances, bus stops, libraries and open space. The neighborhood atlas brings these layers together on one map.', action:'Open the Midwood atlas', image:'neighborhood-map.webp', alt:'Midwood infrastructure map showing transit and public places inside the study area.', credit:'Neighborhood atlas · Afreen Anjum Khan, October 2026. Map data © OpenStreetMap contributors.'},
+      {name:'Conversations', key:'assembly', title:'Room to gather', copy:'Which everyday place would you put on the map? That question opens the planned Midwood assembly. Browse its discussion prompts or bring a place of your own.', action:'Open the assembly discussion', image:'hero.webp', alt:'Committee illustration of neighbors gathered around a table and a neighborhood map.', credit:'Assembly 001 · Detail from the committee’s Room to gather poster.'},
+      {name:'City Archive', key:'records', title:'Hillel Place, 2018', copy:'Street barriers mark a moment in Hillel Place’s conversion to a plaza. Photographs like this help readers compare a place across time and put today’s observations in context.', action:'Browse session records', image:places[1].image, alt:places[1].alt, credit:places[1].credit}
+    ];
+    const framework = `<section class="ethos-sheet" data-panel aria-labelledby="pillars-heading">
+      <header><h2 id="pillars-heading">The five pillars</h2><p>These ideas guide our research and gatherings. Each suggests a question you can take into the street.</p></header>
+      <ol role="list">${pillars.map(([title,source,principle,question])=>`<li><div><h3>${title}</h3><p class="pillar-principle">${principle}</p><small>${source}</small></div><p class="pillar-question">${question}</p></li>`).join('')}</ol></section>
+      <section class="public-formats section-block detail" data-panel aria-labelledby="formats-heading"><h2 id="formats-heading">Research that becomes public.</h2>
+      <p>We’re developing four editorial formats. Open a folder to explore the Midwood materials behind it.</p>
+      <div class="research-files"><div class="research-tabs" role="tablist" aria-label="Research formats">${formats.map((f,i)=>`<button type="button" role="tab" id="format-${f.key}" aria-selected="${i===0}" tabindex="${i===0?0:-1}" aria-controls="preview-${f.key}">${f.name}</button>`).join('')}</div>
+      ${formats.map((f,i)=>`<article class="research-preview" id="preview-${f.key}" role="tabpanel" aria-labelledby="format-${f.key}" ${i?'hidden':''}>
+        <figure class="research-print"><img src="${media}${f.image}" loading="lazy" alt="${f.alt}"><figcaption>${f.credit}</figcaption></figure>
+        <div class="research-copy"><div class="research-folio">B// &nbsp; Midwood Assembly 001</div><h3>${f.title}</h3><p>${f.copy}</p><a class="primary" href="${fileHref(f.key)}">${f.action} <span aria-hidden="true">→</span></a></div>
+      </article>`).join('')}</div></section>`;
+    return '<div class="wrap inner home-page">'+walkOpening()+
+      '<p class="walk-mission">A seat in the shade can change how someone uses a street. We bring Brooklyn neighbors together to map these everyday details and build a living record of public space.</p>'+
+      framework+
+      '<section class="living-record section-block detail" data-panel><h2>Why keep a living record?</h2><p>A neighbor might notice a difficult crossing on the way to the train. When they share that observation as a field note, a pin marks the spot on the session map. Someone who missed the gathering can open the pin, read the note and bring their own experience to the next conversation.</p><a class="under" href="'+fileHref('map')+'">Explore the Midwood record</a></section>'+
+      '<div class="about-grid"><figure class="plate"><img src="'+media+'neighborhood.webp" width="1085" height="688" alt="Committee campaign illustration of a storefront, tables, pedestrians and a street crossing."><figcaption>Campaign illustration from Your Neighborhood. Your Knowledge.</figcaption></figure><section class="detail"><h2>How we work</h2><dl class="factlist"><div><dt>Assembly</dt><dd>Meet neighbors and add everyday places to a shared map.</dd></div><div><dt>Fieldwork</dt><dd>Observe a place closely. Where do people stop, cross or spend time?</dd></div><div><dt>Lab</dt><dd>Imagine how a place might work differently, starting with what people notice there.</dd></div></dl><a class="under" href="#/sessions">Meet us in Midwood</a></section></div>'+
+      '<div class="actions"><a class="under" href="#/committee">Meet the committee →</a></div></div>';
+  }
+  function bindResearchFiles(){
+    const tabs=Array.from(main.querySelectorAll('.research-tabs button'));
+    function select(tab){
+      tabs.forEach(item=>{
+        const active=item===tab;
+        item.setAttribute('aria-selected',String(active));item.tabIndex=active?0:-1;
+        document.getElementById(item.getAttribute('aria-controls')).hidden=!active;
+      });
+    }
+    const saved=tabs.find(tab=>tab.id===history.state?.researchFormat);
+    if(saved)select(saved);
+    tabs.forEach((tab,i)=>{
+      tab.onclick=()=>{select(tab);history.replaceState({...history.state,researchFormat:tab.id},'');};
+      tab.onkeydown=event=>{
+        const destinations={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,Home:0,End:tabs.length-1};
+        if(!Object.hasOwn(destinations,event.key))return;
+        event.preventDefault();
+        const next=tabs[destinations[event.key]];next.focus();next.click();
+      };
+    });
+  }
+  function committee() {
+    const portraits = {'Catherine Moreno':'catherine-moreno','Casandra Jones':'casandra-jones','Afreen Anjum Khan':'afreen','Tony Powers':'tony-powers','Grace Soliman':'grace-soliman'};
+    const roster = people.map(([name,role,title,profile])=>`<article class="profile-card">
+      <img loading="lazy" src="${media}${portraits[name]}.webp" width="240" height="240" alt="Portrait of ${name}">
+      <div class="profile-body"><span class="tag">${role}</span><h2>${name}</h2>
+      <p>${title}</p><a href="https://www.linkedin.com/in/${profile}" aria-label="${name} on LinkedIn">LinkedIn profile</a></div></article>`).join('');
+    return page('COMMITTEE',intro('AIA BROOKLYN','The Urbanism <em>Committee.</em>','Meet the co-chairs and board members behind the neighborhood sessions.')+
+      '<div class="profile-grid">'+roster+'</div><p class="source-line">Afreen Anjum Khan supplied her portrait. Additional portraits supplied by Tony Powers for the <a href="https://aia-brooklyn-urbanism.pages.dev/#/about">committee profiles</a>.</p>');
+  }
+  function atlas(layer) {
+    const proximity = layer === 'proximity';
+    const file = proximity ? 'public-space-map.webp' : 'neighborhood-map.webp';
+    const title = proximity ? 'Distance to open space and transit' : 'Transit and public places';
+    const description = proximity
+      ? 'The two maps compare straight-line distances across study land. On the left, green to yellow shows increasing distance from open space. On the right, blue to orange shows increasing distance from a subway entrance. These measurements describe land area. Walking routes and access conditions can differ.'
+      : 'The red outline marks the study area. Blue marks subway stations and entrances, teal marks bus stops and purple marks libraries. Green shows green spaces. Yellow, orange and beige identify different kinds of playgrounds, fields and plazas.';
+    const map = '<nav class="guide-picker" aria-label="Choose a map"><a href="'+fileHref("atlas","infrastructure")+'" '+(!proximity?'aria-current="page"':'')+'>Infrastructure</a><a href="'+fileHref("atlas","proximity")+'" '+(proximity?'aria-current="page"':'')+'>Proximity</a></nav>'+
+      '<div class="detail-grid atlas-grid"><figure class="plate"><a href="'+media+file+'" aria-label="Open full-size '+title.toLowerCase()+' map"><img loading="lazy" src="'+media+file+'" width="2880" height="2037" alt="'+title+' in the Midwood study area. See the adjacent map key."></a><figcaption>Map by Afreen Anjum Khan, October 2026. Data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</figcaption></figure>'+
+      '<section class="detail"><div class="tag">Map key</div><h2>'+title+'</h2><p>'+description+'</p>'+(proximity?'<div class="prompt"><b>Reading the study area</b><p>42.4% of the study land lies 200–400 metres from open space. 12.1% lies more than 800 metres from a subway entrance.</p></div>':'<div class="prompt"><b>Find Avenue J</b><p>Look for the library and subway symbols near Avenue J. How do those two destinations fit into a single daily route?</p></div>')+'<a class="under" href="'+media+file+'">Open full-size map</a></section></div>';
+    return (intro('B// RESEARCH','Midwood <em>atlases.</em>','Compare the neighborhood infrastructure and proximity maps. The two original research walls below include photographs, detailed legends and source notes.')+map+
+      '<section class="section-block"><h2 class="feature-head">Original research walls</h2></section>'+
+      '<div class="record-list"><article class="record"><div><h3>Neighborhood atlas</h3><p>Study outline, transit connections, neighborhood history and everyday destinations.</p></div><span>PDF · 23.8 MB</span><a href="'+media+'neighborhood-atlas.pdf">Open neighborhood atlas</a></article><article class="record"><div><h3>Public-space atlas</h3><p>Plazas, playgrounds, library and campus spaces, with questions about access and use.</p></div><span>PDF · 16.6 MB</span><a href="'+media+'public-space-atlas.pdf">Open public-space atlas</a></article></div><div class="actions"><a class="under" href="'+fileHref("journal")+'">Explore the web field guide</a></div>');
+  }
+  const recordHost = document.getElementById('record-workspace');
+  let recordFrame;
+  let cabinetReady=false;
+  let pendingContribution='';
+  let pendingActivity='';
+  function transferActivity(){
+    if(!cabinetReady || !pendingActivity || recordHost.hidden)return;
+    recordFrame.contentWindow.postMessage({type:'borough-opening-activity',activity:pendingActivity},location.protocol==='file:'?'*':location.origin);
+    pendingActivity='';
+  }
+  function transferContribution() {
+    if(!cabinetReady || !pendingContribution || recordHost.hidden) return;
+    recordFrame.contentWindow.postMessage({type:'borough-compose',text:pendingContribution},
+      location.protocol==='file:'?'*':location.origin);
+  }
+  function displayWorkspace(path) {
+    if(path!=='/session/'+sessionCode)pendingActivity='';
+    recordHost.hidden = !path;
+    if (!path) return;
+    if (!recordFrame) {
+      recordFrame=document.createElement('iframe');
+      recordFrame.title='Session records, conversations and shared materials';
+      recordFrame.src=workspace+'?cabinet=1#'+path;
+      recordHost.append(recordFrame);
+      const returns=document.createElement('nav');
+      returns.className='record-links';
+      returns.setAttribute('aria-label','Return from the session workspace');
+      returns.innerHTML='<a href="'+fileHref()+'">Session overview</a><a href="#/sessions">All Sessions</a>';
+      recordHost.append(returns);
+    } else if (recordFrame.dataset.route!==path) {
+      // The parent route already owns this history entry.
+      recordFrame.contentWindow.location.replace(workspace+'?cabinet=1#'+path);
+    }
+    recordHost.querySelector('.record-links a').href='#/sessions/'+encodeURIComponent(path.split('/')[2]);
+    recordFrame.dataset.route=path;
+    if(path==='/session/FN4A2F37D') transferContribution();
+  }
+  window.addEventListener('message', e=>{
+    if (!recordFrame || e.source!==recordFrame.contentWindow || e.origin!==location.origin) return;
+    const msg=e.data;
+    if(msg?.type==='borough-cookie-settings'){showConsent(true);return;}
+    if(msg?.type==='borough-draft-opened'){pendingContribution='';return;}
+    if(msg?.type==='borough-cabinet-ready'){cabinetReady=true;transferContribution();transferActivity();return;}
+    if (!msg || msg.type!=='borough-record-route' || recordHost.hidden) return;
+    if (typeof msg.route!=='string' || !/^\/(?:journal|about|contact|home|sessions|archives|records(?:\/[a-z0-9-]+)?|session\/[a-z0-9-]+|article\/[a-z0-9-]+)$/i.test(msg.route)) return;
+    recordFrame.dataset.route=msg.route;
+    const [,kind,target]=msg.route.split('/');
+    const destination=target && registry.has(target) && ['session','records'].includes(kind)?'/sessions/'+target+'/'+(kind==='session'?'assembly':'records'):canonical(msg.route);
+    if (route().split('/').slice(0,4).join('/')!==destination) location.hash=destination;
+  });
+  function recordIntro(isAssembly) {
+    const heading=isAssembly?'Where do you spend time in Midwood?':'Records & archives';
+    const summary=isAssembly?'Start with a place you know. Tell a neighbor what brings you there, then add your observation to the assembly discussion or vote in the session poll.':'The poster, original research walls and session notes are filed here. Contributions and replies stay connected to the gathering.';
+    return '<div class="work-intro">'+(isAssembly?kicker('ASSEMBLY · OPENING PROMPT'):'')+'<h1>'+heading+'</h1><p>'+summary+'</p>'+
+      (isAssembly?'<div class="actions" id="opening-activities"><button type="button" class="primary" data-activity="discussion">Join the discussion</button><button type="button" class="outline" data-activity="poll">Open the session poll</button></div>':'')+
+      (connected()?'':'<small>Local preview · Contributions stay in this browser.</small>')+'</div>';
+  }
+  const historyFiles = [
+    {
+      place:'Newkirk Plaza', location:'Between Newkirk and Foster avenues', date:'1905–1910',
+      picture:'newkirk-postcard', alt:'A postcard looking along the plaza with shops above the railroad.', caption:'Newkirk Plaza, circa 1910. Postcard reproduced in the neighborhood atlas, source 20.',
+      note:'On the 1905 insurance map, a wooden platform sits beside the Brighton tracks. The Henry Bolte Hotel faces the railroad from Marlborough Road. When the tracks were lowered, concrete decks returned space to street level. By 1910, passengers could walk above the tracks to reach the shops.',
+      citation:'Flatbush Development Corporation · What Our Windows Have Seen',
+      source:'View the annotated 1905 insurance map', url:'https://www.fdconline.org/what-our-windows-have-seen/newkirk-plaza-cortelyou-road/', journal:'newkirk'
+    },
+    {
+      place:'Midwood Library', location:'Avenue J and East 16th Street', date:'1912–2013',
+      picture:'library-reading-room', alt:'Readers and shelves around the curved information desk.', caption:'Later view of the reading room before renovation. Brooklyn Public Library, via the neighborhood atlas. Photograph undated.',
+      note:'Midwood’s first library service was a book deposit station inside the Coney Island Drug Store in 1912. The branch moved several times. The city rebuilt it in the 1950s, and in 2013 the library opened an outdoor plaza. The corner on Avenue J lets readers trace how a neighborhood service grew to include a public space outside its doors.',
+      citation:'Brooklyn Public Library · Midwood Library, branch history',
+      source:'Read the library’s history', url:'https://www.bklynlibrary.org/locations/midwood', journal:'avenue-j'
+    },
+    {
+      place:'The Vitaphone soundstage', location:'1277 East 14th Street, near Avenue M', date:'1920s–1930s',
+      picture:'vitaphone-stage', alt:'Eddie Craft and Herman Heller at work on the Brooklyn soundstage.', caption:'Eddie Craft and Herman Heller, 1926. Brooklyn Daily Eagle photographs, Brooklyn Public Library.',
+      note:'Eight photographs in the Brooklyn Daily Eagle files document the studios near Avenue M where performers and technicians worked on early sound films. One 1926 image pairs a Bell Labs engineer with a musical director on the soundstage. Another shows the stage building from the street. The library gives no date for that exterior.',
+      citation:'Brooklyn Public Library · Brooklyn Daily Eagle photographs · “Brooklyn’s Vitaphone Studios,” 2011',
+      source:'See the studio photographs and captions', url:'https://www.bklynlibrary.org/blog/2011/03/10/brooklyns-vitaphone'
+    },
+    {
+      place:'The Brooklyn College campus', location:'Midwood campus, near the Junction', date:'1935',
+      picture:'campus-groundbreaking', alt:'People walking across the grounds during the campus groundbreaking.', caption:'Groundbreaking, October 2, 1935. Brooklyn College Archives, via the neighborhood atlas.',
+      note:'Before the college arrived, parts of this tract served as a golf course, a football field and a circus staging area. On February 19, the Board of Higher Education named the architect for the new campus. On October 2, Mayor Fiorello La Guardia broke ground. The committee’s neighborhood atlas includes a photograph of students gathering for the occasion.',
+      citation:'Brooklyn College Archives and Special Collections · Board of Higher Education proceedings, February 19, 1935',
+      source:'Read the board minutes', url:'https://academicworks.cuny.edu/bc_arch_historybc/64/',
+      context:['Read the college’s campus history','https://www.brooklyn.edu/about/history/']
+    },
+    {
+      place:'Kings Highway Branch Library', location:'Ocean Parkway and Kings Highway', date:'Circa 1954',
+      caption:'Inscription on the cornerstone, transcribed from the catalog. View the ceremony photograph at the Center for Brooklyn History.',
+      note:'A man holds scissors beside a newly uncovered cornerstone inscribed “1953.” The library catalog tentatively identifies the occasion as the branch opening on October 11, 1954.',
+      citation:'Brooklyn Public Library, Center for Brooklyn History · BPL_0865',
+      source:'Inspect the cornerstone photograph', url:'https://www.bklynlibrary.org/digitalcollections/item/6e9dea25-0386-47b1-9d71-29ac46594492'
+    },
+    {
+      place:'The Woolworth sidewalk', location:'Flatbush Avenue at Hillel Place', date:'1960',
+      picture:'woolworth-protest', alt:'Demonstrators carry placards along the Woolworth sidewalk.', caption:'Flatbush Avenue, 1960. Brian Merlis Collection, via Brooklyn College Archives and the neighborhood atlas.',
+      note:'A photographer looking north from Hillel Place recorded a civil rights demonstration outside Woolworth’s. That camera position gives us a way to read the Junction across time. In the archive photograph, the storefront sidewalk is a place for protest. The committee’s journal returns to this corner to document the street’s later conversion to a plaza.',
+      citation:'Brooklyn College Archives and Special Collections · Flatbush & The Junction Collection · Flatbush_029.jpg · Courtesy Brian Merlis Collection',
+      source:'View the protest photograph', url:'https://bcarchives1.omeka.net/exhibits/show/flatbush---the-junction-a-pict/item/171', journal:'hillel'
+    }
+  ];
+
+  function historyFolderLink() {
+    return `<a class="history-folder-link" href="${fileHref('records','history')}"><span class="history-tab">History research</span>
+      <strong>Midwood streets &amp; places</strong><span>${historyFiles.length} records · Maps, photographs and documents</span>
+      <span class="file-action">Open history folder →</span></a>`;
+  }
+
+  function historyFolder() {
+    const files=historyFiles.map(f=>`<li class="history-file">
+      <div class="history-margin"><div class="history-date">${f.date}</div><figure>${f.picture?
+        `<a href="${media}${f.picture}.webp"><img src="${media}${f.picture}.webp" loading="lazy" alt="${f.alt}"></a>`:
+        `<a href="${f.url}" class="stone-inscription" aria-label="View the Kings Highway cornerstone photograph at the library">1953</a>`}
+      <figcaption>${f.caption}</figcaption></figure></div><article><h2>${f.place}</h2><p class="history-location">${f.location}</p>
+      <p>${f.note}</p><footer><p>${f.citation}</p><div class="history-links"><a href="${f.url}">${f.source}</a>
+      ${f.context?`<a href="${f.context[1]}">${f.context[0]}</a>`:''}
+      ${f.journal?`<a href="${fileHref('journal',f.journal)}">Read the ${places.find(p=>p.id===f.journal).name} journal</a>`:''}</div></footer></article></li>`).join('');
+    return `<a class="under" href="${fileHref('records')}">← Records &amp; archives</a>
+      ${intro('HISTORY RESEARCH','Midwood streets &amp; places','Follow the neighborhood from a wooden railroad platform to a civil rights demonstration on Flatbush Avenue. These six records trace places in Midwood and at the edges of the committee’s study area.')}
+      <p class="history-atlas">The local neighborhood atlas places the Newkirk postcard, campus groundbreaking and Woolworth protest side by side in its “Recorded history” strip. <a href="${media}neighborhood-atlas.pdf">Open the neighborhood atlas (PDF)</a></p>
+      <ol class="history-files">${files}</ol>`;
+  }
+  function contact() {
+    return page('CONTACT',intro('B// CONTACT','Reach the <em>committee.</em>','Ask about the gathering, accessibility arrangements, or ways for a Midwood community organization to take part.')+
+      '<div class="record-list"><div class="record"><h3>Urbanism Committee</h3><span>Event and fieldwork inquiries</span><a href="mailto:'+email+'">'+email+'</a></div><div class="record"><h3>Urbanism WhatsApp group</h3><span>Committee conversations</span><a href="https://chat.whatsapp.com/I2ZeCLIYhHaDBdu539fogK">Join the WhatsApp group</a></div><div class="record"><h3>AIA Brooklyn</h3><span>Committee information</span><a href="https://aiabrooklyn.org/committee/urbanism/">Visit the chapter page</a></div></div>');
+  }
+  // Keep one key per saved page so independent entries from two tabs can coexist.
+  const preference = 'borough-notepad-remember-v1';
+  const prefix = 'borough-notepad-page-v1-';
+  const savedNotes = new Map();
+  const drafts = new Map();
+  let remember = false;
+  function loadSavedPages() {
+    try {
+      remember = window.boroughPrivacy.allowed() && localStorage.getItem(preference) === 'yes';
+      if (!remember) return;
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith(prefix)) continue;
+        try {
+          const item = JSON.parse(localStorage.getItem(key));
+          if (typeof item?.place === 'string' && typeof item?.note === 'string')
+            savedNotes.set(key.slice(prefix.length),item);
+        } catch { /* Other intact pages can still be opened. */ }
+      }
+    } catch { remember = false; }
+  }
+  loadSavedPages();
+  function storePage(id,item) {
+    savedNotes.set(id,item);
+    if (!remember) return true;
+    try {
+      if (localStorage.getItem(preference) === 'yes')
+        localStorage.setItem(prefix+id,JSON.stringify(item));
+      return true;
+    } catch { return false; }
+  }
+  function setRemember(on) {
+    const choice = document.getElementById('remember-notepad');
+    const status = document.getElementById('storage-result');
+    if(on && !window.boroughPrivacy.allowed()){
+      choice.checked=false;status.textContent='Accept optional storage to remember pages on this device.';
+      showConsent(true);return;
+    }
+    try {
+      if (on) {
+        for (const [id,item] of savedNotes)
+          localStorage.setItem(prefix+id,JSON.stringify(item));
+        localStorage.setItem(preference,'yes');
+      } else {
+        localStorage.removeItem(preference);
+        for (const key of Object.keys(localStorage))
+          if (key.startsWith(prefix)) localStorage.removeItem(key);
+      }
+      remember=on;
+      status.textContent=on?'Your saved pages will be here on this browser next time.':'Pages stay in this tab. Device copies have been cleared.';
+    } catch {
+      // Keep the in-tab version if privacy settings or quota block persistence.
+      try {
+        localStorage.removeItem(preference);
+        for (const key of Object.keys(localStorage))
+          if (key.startsWith(prefix)) localStorage.removeItem(key);
+      } catch {}
+      remember=false;choice.checked=false;
+      status.textContent='Device storage is unavailable. Download your notes to keep them.';
+    }
+  }
+  window.addEventListener('storage',event=>{
+    if (event.key===preference || event.key===null || event.key?.startsWith(prefix)) {
+      loadSavedPages();
+      if ('#'+route()===fileHref('fieldnotes','notepad')) render();
+    }
+  });
+  function savedPad() {
+    return (intro('B// FIELD NOTES','My <em>notepad.</em>',
+      'Keep the places and observations you want to bring to the Midwood conversation.')+
+      `<div class="pad-surface"><div class="sheet-label">Midwood field notes <span>${savedNotes.size} saved ${savedNotes.size===1?'page':'pages'}</span></div>
+      <div id="saved-pages"></div>
+      <div class="actions"><a class="primary" href="${fileHref("fieldnotes")}">Write a new page</a><a class="under" href="${fileHref("journal")}">Back to the journal</a></div>
+      <div class="remember"><label><input id="remember-notepad" type="checkbox" ${remember?'checked':''}> Remember my saved pages on this device</label>
+      <p class="fine">Without this choice, saved pages are kept for this visit. Turning it off clears this browser’s copies.</p>
+      <output id="storage-result" aria-live="polite"></output></div></div>`);
+  }
+  function fillSavedPad() {
+    const list = document.getElementById('saved-pages');
+    if (!savedNotes.size) {
+      const text=document.createElement('p');
+      text.textContent='Your first page starts with one place and one observation.';
+      list.append(text);
+    }
+    for (const [id,item] of [...savedNotes].reverse()) {
+      const article=document.createElement('article');
+      const heading=document.createElement('h2');
+      const link=document.createElement('a');
+      link.href=fileHref('fieldnotes','edit-'+id);
+      link.textContent=item.place;
+      heading.append(link);
+      const note=document.createElement('p');
+      note.textContent=item.note;
+      article.append(heading,note);
+      if(item.point){ const locate=document.createElement('a'); locate.href=fileHref('map','at-'+item.point.join(','));locate.textContent='See draft location on map';article.append(locate); }
+      list.append(article);
+    }
+    document.getElementById('remember-notepad').addEventListener('change',e=>setRemember(e.target.checked));
+  }
+  function notebook(id) {
+    const prompt=(places.find(p=>p.id===id)||{}).prompt || 'Where do you spend time in Midwood? Think about the way in, a place to sit and what makes you feel welcome.';
+    return (intro('B// FIELD NOTES','What do <em>you notice?</em>','Mark the spot, choose a category and write what you observed. You can keep a private page or add a pin to the session map.')+
+      `<div class="note-grid"><form class="pad-surface" id="field-note"><div class="sheet-label">B// Personal notepad <a href="${fileHref("fieldnotes","notepad")}">My saved pages</a></div>
+      <label for="place">Place or nearest intersection</label><input id="place" name="place" maxlength="85" required autocomplete="off">
+      ${locationFields()}<label for="note">Your observation</label><textarea id="note" name="note" maxlength="1200" required aria-describedby="note-help"></textarea>
+      <p id="note-help" class="fine">Describe something you saw, heard or experienced. Leave out anyone’s identifying details.</p>
+      <p class="fine">${mapNotice()}</p><div class="note-tools"><button class="primary" type="submit" value="pin">Add to session map</button><button class="outline" type="submit" value="keep">Keep in my notepad</button><button class="outline" type="submit" value="file">Review for the Midwood record</button><button class="outline" type="submit" value="download">Download field note</button><button class="outline" type="submit" value="email">Open email draft</button></div>
+      <output aria-live="polite"></output></form><aside><h2 class="subhead">In the margin</h2><p>${prompt}</p>
+      <a class="under" href="${fileHref('map')}">Browse map pins</a><p class="fine board-note">Your notepad is personal. Choosing the Midwood record opens a separate contribution form where you review the text and decide whether to add it.</p><a class="under" href="${fileHref("journal")}">Open the field journal</a><br><a class="under" href="${fileHref('records')}">Read the session observations</a></aside></div>`);
+  }
+  function bindForm(id) {
+    const form = document.getElementById('field-note');
+    const place = form.elements.place, note = form.elements.note;
+    const selected = mapPlaces().find(p=>p.id===id);
+    const key = mapCode+'/'+(id || 'new');
+    const editing = id?.startsWith('edit-') ? id.slice(5) : '';
+    const draft = drafts.get(key) || savedNotes.get(editing) || {place:selected?.name || '',note:''};
+    place.value = draft.place; note.value = draft.note;
+    const locator=bindLocation(form, draft, selected);
+    form.addEventListener('input', () => {
+      drafts.set(key,{place:place.value,note:note.value,...locator.read()});
+      place.setCustomValidity(''); note.setCustomValidity('');
+      form.querySelector('output').textContent = '';
+    });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      for (const input of [place,note]) {
+        input.setCustomValidity(input.value.trim() ? '' : 'Please enter a place or observation.');
+      }
+      if (!form.reportValidity()) return;
+      const body = 'Midwood field note\n\nPlace: '+place.value.trim()+'\n\n'+note.value.trim();
+      const output = form.querySelector('output');
+      if(e.submitter?.value==='pin') {
+        await submitPin(form,locator.read(),key);
+      } else if (e.submitter?.value === 'file') {
+        pendingContribution=place.value.trim()+' — '+note.value.trim();
+        location.hash=fileHref('assembly');
+      } else if (e.submitter?.value === 'keep') {
+        const pageId = editing && savedNotes.has(editing) ? editing : crypto.randomUUID();
+        const kept = storePage(pageId,{place:place.value.trim(),note:note.value.trim(),...locator.read()});
+        drafts.delete(key);
+        location.hash=fileHref('fieldnotes','notepad');
+        if (!kept) window.setTimeout(()=>{
+          const msg=document.getElementById('storage-result');
+          if(msg) msg.textContent='Page kept for this visit. Device storage is full. Download the note to keep a copy.';
+        },0);
+      } else if (e.submitter?.value === 'email') {
+        location.href='mailto:'+email+'?subject=Midwood%20field%20note&body='+encodeURIComponent(body);
+        output.textContent='Continue in your email app. You can also download the note and email it to '+email+'.';
+      } else {
+        const url = URL.createObjectURL(new Blob([body+'\n'],{type:'text/plain;charset=utf-8'}));
+        const a = document.createElement('a'); a.href=url; a.download='midwood-field-note.txt';
+        document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+        output.textContent='Field note prepared for download.';
+      }
+    });
+  }
+  const registry = new Map();
+  let articles=[];
+  let mapCode=sessionCode;
+  const pinsBySession=new Map();
+  const pinsFor=code=>{
+    if(!pinsBySession.has(code))pinsBySession.set(code,new Map());
+    return pinsBySession.get(code);
+  };
+  const mapHref=(section,detail='')=>'#/sessions/'+encodeURIComponent(mapCode)+'/'+section+(detail?'/'+encodeURIComponent(detail):'');
+  const mapName=()=>mapCode===sessionCode?'Midwood':registry.get(mapCode)?.neighborhood||'Session';
+  const mapPlaces=()=>mapCode===sessionCode?places:[];
+  const midwoodBounds = {west:-73.969, east:-73.942, north:40.640, south:40.621};
+  let geo=midwoodBounds;
+  const sites = {newkirk:[40.6351,-73.9628],hillel:[40.63262,-73.94805],'avenue-j':[40.6254,-73.96050]};
+  const topics = {'Access':'#04676a','Walking & transit':'#864017','Gathering':'#744789','Care & upkeep':'#315e99'};
+  const escape = value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const midpoint=()=>[(geo.north+geo.south)/2,(geo.west+geo.east)/2];
+  const isPoint = p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=geo.south&&p[0]<=geo.north&&p[1]>=geo.west&&p[1]<=geo.east;
+  const mapPosition = p=>'left:'+100*(p[1]-geo.west)/(geo.east-geo.west)+'%;top:'+100*(geo.north-p[0])/(geo.north-geo.south)+'%';
+  const choices = list=>list.map(([value,label])=>'<option value="'+escape(value)+'">'+escape(label)+'</option>').join('');
+  function mapNotice(){
+    return connected()?'Map pins enter the shared record immediately. You can contribute anonymously.':'Local preview · Pins are visible in this tab for this visit. No sign-in is needed.';
+  }
+  function sourceLine(){
+    return mapCode===sessionCode?midwoodSource:'<small class="map-source">Map tiles © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></small>';
+  }
+  function basemap(){
+    if(mapCode===sessionCode)return '<img src="'+media+'field-map.webp" width="1500" height="1388" alt="Street grid around Newkirk Plaza, Flatbush Junction and Avenue J">';
+    const z=Math.min(16,Math.round(Math.log2(3*360/(geo.east-geo.west)))),n=2**z,tx=lon=>(lon+180)/360*n,ty=lat=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n;
+    const left=tx(geo.west),right=tx(geo.east),top=ty(geo.north),bottom=ty(geo.south);
+    let tiles='';
+    for(let x=Math.floor(left);x<right;x++)for(let y=Math.floor(top);y<bottom;y++){
+      tiles+='<img alt="" src="https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png" style="left:'+100*(x-left)/(right-left)+'%;top:'+100*(y-top)/(bottom-top)+'%;width:'+100/(right-left)+'%;height:'+100/(bottom-top)+'%">';
+    }
+    return '<div class="map-tiles" role="img" aria-label="Street map of '+escape(mapName())+'">'+tiles+'</div>';
+  }
+  function surface(contents,edit=false){
+    return '<div class="survey-map'+(edit?' editing':'')+'">'+basemap()+'<span class="north" aria-hidden="true">↑ N</span>'+contents+'</div>';
+  }
+  const midwoodSource='<small class="map-source">Street geometry · <a href="https://data.cityofnewyork.us/d/inkn-q76z">NYC Office of Technology and Innovation</a></small>';
+  function items(){
+    return [...mapPlaces().map(p=>({...p,point:sites[p.id],category:'Journal',color:'#a32028'})),...Array.from(pinsFor(mapCode).values(),p=>({...p,color:topics[p.category]}))];
+  }
+  let feedState='connecting';
+  function wallStatus(){
+    const badge=main.querySelector('#wall-status');
+    if(!badge)return;
+    const state=connected()?feedState:'offline';
+    const label={live:'Live · every 5 sec',connecting:'Connecting…',retry:'Connection lost · retrying',offline:'Local view · this tab only'}[state];
+    if(badge.textContent!==label)badge.textContent=label;
+    badge.dataset.state=state;
+    main.querySelectorAll('.wall-actions a').forEach(a=>{a.target=connected()?'_blank':'_self'});
+  }
+  function marker(p,index,href,selected=false){
+    const label=(p.category==='Journal'?'Open journal page for ':p.category+' · ')+p.name;
+    return '<a class="map-pin" data-kind="'+escape(p.category)+'" style="--pin:'+p.color+'" href="'+href+'" aria-label="'+escape(label)+'" title="'+escape(label)+'" '+(selected?'aria-current="location"':'')+'><span>'+index+'</span></a>';
+  }
+  function updateWall(){
+    const surface=main.querySelector('#wall-surface .survey-map');
+    if(!surface)return;
+    wallStatus();
+    const category=main.querySelector('#wall-filter').value;
+    const stacks=new Map(Array.from(surface.querySelectorAll('.map-pin-stack'),el=>[el.dataset.point,el]));
+    const seen=new Set(Array.from(surface.querySelectorAll('.map-pin'),a=>a.hash));
+    let visible=0;
+    const all=items();
+    for(const [index,p] of all.entries()){
+      const key=p.point.join(',');
+      const journal=p.category==='Journal';
+      const href=fileHref(journal?'journal':'fieldnotes',journal?p.id:'pin-'+p.id);
+      if(!seen.has(href)){
+        let stack=stacks.get(key);
+        if(!stack){
+          stack=document.createElement('div');stack.className='map-pin-stack';stack.dataset.point=key;
+          stack.style.cssText=mapPosition(p.point);surface.append(stack);stacks.set(key,stack);
+        }
+        stack.insertAdjacentHTML('beforeend',marker(p,index+1,href));
+      }
+      if(!category || p.category===category)visible++;
+    }
+    for(const pin of surface.querySelectorAll('.map-pin'))pin.hidden=Boolean(category && category!==pin.dataset.kind);
+    const total=pinsFor(sessionCode).size;
+    const count=category?visible+' visible · '+category:places.length+' journal places · '+total+' field '+(total===1?'note':'notes');
+    const caption=main.querySelector('#wall-count');
+    if(caption.textContent!==count)caption.textContent=count;
+  }
+  function relatedJournal(pin){
+    const name=pin.name.trim().toLowerCase();
+    const place=mapPlaces().find(p=>p.name.toLowerCase()===name) ||
+      mapPlaces().find(p=>sites[p.id][0]===pin.point[0] && sites[p.id][1]===pin.point[1]);
+    return place?'<a class="under" href="'+mapHref('journal',place.id)+'">Read the '+escape(place.name)+' journal page</a>':'';
+  }
+  function mapPage(detail){
+    const all=items();
+    const draftPoint=detail.startsWith('at-')?detail.slice(3).split(',').map(Number):null;
+    if(isPoint(draftPoint))all.push({id:detail,name:'Selected location',point:draftPoint,category:'Draft location',color:'#333'});
+    const selected=all.find(p=>p.id===detail)||all[0];
+    if(!selected)return intro('B// MAPPED FIELDWORK',escape(mapName())+' <em>on the map.</em>','Add the first observation to this session’s map.')+'<div class="map-plate">'+surface('')+sourceLine()+'</div><div class="actions"><a class="primary" href="'+mapHref('fieldnotes')+'">Add a field note</a></div>';
+    const destination=p=>mapHref(p.category==='Journal'?'journal':'map',p.id);
+    const stacks=new Map();
+    all.forEach((p,i)=>{
+      const position=mapPosition(p.point);
+      if(!stacks.has(position))stacks.set(position,[]);
+      stacks.get(position).push(marker(p,i+1,destination(p),p===selected));
+    });
+    const markers=Array.from(stacks,([position,pins])=>'<div class="map-pin-stack" style="'+position+'">'+pins.join('')+'</div>').join('');
+    const links=all.map((p,i)=>'<a class="pin-row" data-kind="'+escape(p.category)+'" href="'+destination(p)+'" '+(p===selected?'aria-current="location"':'')+'><i style="--pin:'+p.color+'">'+(i+1)+'</i><span>'+escape(p.name)+'<small>'+escape(p.category==='Journal'?'Open journal page':p.category)+'</small></span></a>').join('');
+    const isJournal=selected.category==='Journal', isDraft=selected.category==='Draft location';
+    return intro('B// MAPPED FIELDWORK',escape(mapName())+' <em>on the map.</em>',mapPlaces().length?'Select a red pin or its place in the index to open the journal page. Other colors mark neighbors’ observations.':'Select a pin or its place in the index to explore a field note.')+
+      '<div class="map-board"><div class="map-plate"><div class="sheet-label">Street index <span>' +escape(mapName())+ ' &amp; nearby places</span></div>'+surface(markers)+sourceLine()+'</div>'+
+      '<aside class="pin-index"><div class="sheet-label">Map index <span>'+all.length+' pins</span></div><label for="pin-filter">Show pins</label><select id="pin-filter">'+choices([['','All categories'],['Journal','Journal locations'],...Object.keys(topics).map(t=>[t,t])])+'</select>'+
+      '<nav class="pin-list" aria-label="Map locations">'+links+'</nav><p class="fine" id="filter-status" role="status"></p><div class="pin-detail" id="pin-detail" tabindex="-1"><span class="tag">'+escape(selected.category)+'</span><h2>'+escape(selected.name)+'</h2><p>'+escape(selected.summary||selected.note||'Location of your private notepad page.')+'</p>'+
+      (isDraft?'':'<a class="under" href="'+mapHref(isJournal?'journal':'fieldnotes',isJournal?selected.id:'pin-'+selected.id)+'">'+(isJournal?'Open journal page':'Read field note')+'</a>')+
+      (isJournal || isDraft?'':relatedJournal(selected))+
+      '</div><a class="primary" href="'+mapHref('fieldnotes',isJournal?selected.id:'at-'+selected.point.join(','))+'">Add a field note here</a></aside></div>';
+  }
+  let activeFilter='';
+  function bindMap(detail){
+    const filter=main.querySelector('#pin-filter');
+    if(!filter)return;
+    const selectedKind=main.querySelector('.pin-row[aria-current]')?.dataset.kind;
+    // A link from a journal or note always reveals the pin it targets.
+    if(detail && activeFilter && selectedKind!==activeFilter)activeFilter='';
+    filter.value=activeFilter;
+    function applyFilter(){
+      let n=0;
+      main.querySelectorAll('[data-kind]').forEach(el=>{
+        el.hidden=Boolean(filter.value && el.dataset.kind!==filter.value);
+        if(!el.hidden && el.classList.contains('pin-row'))n++;
+      });
+      const hideDetail=Boolean(filter.value && selectedKind!==filter.value);
+      main.querySelector('#pin-detail').hidden=hideDetail;
+      const add=main.querySelector('#pin-detail + a');
+      if(!add.dataset.placeHref)add.dataset.placeHref=add.href;
+      add.href=hideDetail?mapHref('fieldnotes'):add.dataset.placeHref;
+      add.textContent=hideDetail?'Add a field note':'Add a field note here';
+      main.querySelector('#filter-status').textContent=n?'Showing '+n+' of '+main.querySelectorAll('.pin-row').length+' pins.':'No observations in this category yet.';
+    }
+    applyFilter();filter.onchange=()=>{activeFilter=filter.value;applyFilter()};
+  }
+  function locationFields(){
+    return '<fieldset class="location-fields"><legend>Mark your location</legend><label for="site-choice">Journal place or custom pin</label><select id="site-choice">'+choices([['','Choose a place'],...mapPlaces().map(p=>[p.id,p.name]),['custom','Choose a point on the map']])+'</select>'+
+      '<div id="point-editor" hidden><p class="fine" id="point-help">Tap the street map or focus the map and use the arrow keys to move the pin.</p>'+
+      surface('<button class="point-target" type="button" aria-label="Position observation pin" aria-describedby="point-help"><span class="cross-pin" aria-hidden="true">●</span></button>',true)+sourceLine()+'</div>'+
+      '<output class="fine" id="point-readout" aria-live="polite"></output><label for="topic">Observation category</label><select id="topic">'+choices(Object.keys(topics).map(t=>[t,t]))+'</select></fieldset>';
+  }
+  function bindLocation(form,draft,selected){
+    const select=form.querySelector('#site-choice'),editor=form.querySelector('#point-editor'),target=editor.querySelector('button'),topic=form.querySelector('#topic');
+    const custom=route().split('/').pop().replace('%2C',',');
+    const linkPoint=custom.startsWith('at-')?custom.slice(3).split(',').map(Number):null;
+    let point=isPoint(draft.point)?draft.point:selected?sites[selected.id]:isPoint(linkPoint)?linkPoint:null;
+    select.value=draft.site||selected?.id||(point?'custom':'');
+    topic.value=Object.hasOwn(topics,draft.category)?draft.category:Object.keys(topics)[0];
+    function paint(){
+      editor.hidden=select.value!=='custom';
+      if(point)target.firstElementChild.style.cssText=mapPosition(point);
+      form.querySelector('#point-readout').textContent=point?'Pin at '+point[0].toFixed(5)+', '+point[1].toFixed(5):'';
+    }
+    function setPoint(lat,lon){
+      point=[Math.max(geo.south,Math.min(geo.north,lat)),Math.max(geo.west,Math.min(geo.east,lon))].map(n=>Number(n.toFixed(5)));
+      paint();form.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    select.onchange=()=>{
+      select.setCustomValidity('');
+      const p=mapPlaces().find(v=>v.id===select.value);
+      point=p?sites[p.id]:select.value==='custom'?point||midpoint():null;
+      if(p)form.elements.place.value=p.name;
+      paint();form.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    target.onclick=e=>{
+      if(!e.detail)return;
+      const b=target.getBoundingClientRect();setPoint(geo.north-(e.clientY-b.top)/b.height*(geo.north-geo.south),geo.west+(e.clientX-b.left)/b.width*(geo.east-geo.west));
+    };
+    target.onkeydown=e=>{
+      const move={ArrowLeft:[0,-.00015],ArrowRight:[0,.00015],ArrowUp:[.0001,0],ArrowDown:[-.0001,0]}[e.key];
+      if(move){e.preventDefault();setPoint(point[0]+move[0],point[1]+move[1]);}
+    };
+    paint();return {read:()=>({site:select.value,point,category:topic.value})};
+  }
+  function decodePin(entry,bounds){
+    const match=/^(.*?) · (-?[\d.]+), (-?[\d.]+)$/.exec(entry.location||'');
+    if(!match || !entry.tags?.some(tag=>Object.hasOwn(topics,tag)))return;
+    const point=[Number(match[2]),Number(match[3])];
+    if(point.every(Number.isFinite) && point[0]>=bounds.south && point[0]<=bounds.north && point[1]>=bounds.west && point[1]<=bounds.east)return {id:entry.id,name:match[1],note:entry.text,point,category:entry.tags.find(t=>Object.hasOwn(topics,t))};
+  }
+  async function submitPin(form,locationInfo,key){
+    if(!isPoint(locationInfo.point)){
+      const pick=form.querySelector('#site-choice');pick.setCustomValidity('Choose a journal place or mark a point on the map.');pick.reportValidity();pick.setCustomValidity('');return;
+    }
+    const name=form.elements.place.value.trim(),note=form.elements.note.value.trim();
+    const pin={id:crypto.randomUUID(),name,note,...locationInfo};
+    const submit=form.querySelector('[value="pin"]'); submit.disabled=true;
+    try{
+      const targetCode=mapCode;
+      if(connected()){
+        const session=registry.get(targetCode);
+        if(!session)throw new Error('The shared session folder is unavailable. Keep this page in your notepad and try again later.');
+        await window.boroughAPI.addNote({id:pin.id,sessionId:session.id,type:'text',text:note,location:name+' · '+pin.point.join(', '),tags:[pin.category],hood:mapName(),name:'Anonymous neighbor',created:new Date().toISOString()});
+      }
+      pinsFor(targetCode).set(pin.id,pin);drafts.delete(key);
+      if(form.isConnected)location.hash=mapHref('map',pin.id);
+    }catch(error){form.querySelector('output').textContent=error.message;}finally{submit.disabled=false;}
+  }
+  function pinPage(id){
+    const pin=pinsFor(mapCode).get(id);
+    if(!pin)return intro('B// FIELD NOTES','Field note unavailable.','Local preview pins last for the current visit.')+'<a class="under" href="'+mapHref('map')+'">Return to session map</a>';
+    return intro('B// FIELD NOTES',escape(pin.name),escape(pin.category))+'<article class="pad-surface shared-note"><p>'+escape(pin.note)+'</p><div class="actions"><a class="primary" href="'+mapHref('map',pin.id)+'">Locate this pin on the map</a>'+relatedJournal(pin)+'<a class="under" href="'+mapHref('records')+'">Session records</a></div></article>';
+  }
+  function mappedRecordList(){
+    if(!pinsFor(mapCode).size)return '';
+    return '<section class="mapped-records"><h2>Mapped field notes</h2>'+Array.from(pinsFor(mapCode).values(),p=>'<p><a href="'+mapHref('fieldnotes','pin-'+p.id)+'">'+escape(p.name)+'</a> · '+escape(p.category)+'</p>').join('')+'</section>';
+  }
+
+  let boardMember=null, archiveReady=false;
+  function canCreate(){return boardMember?.active && ['board','super_admin'].includes(boardMember.role);}
+  function fillCollection(){
+    const list=document.getElementById('more-sessions');
+    if(!list)return;
+    list.innerHTML=Array.from(registry.values()).filter(s=>s.code!==sessionCode).map(s=>'<a class="registry-folder" href="#/sessions/'+encodeURIComponent(s.code)+'"><span class="tag">'+escape(s.neighborhood)+'</span><h2>'+escape(s.title)+'</h2><p>'+escape(s.date)+' · '+escape(s.place)+'</p><strong>Open session folder →</strong></a>').join('');
+    const panel=document.getElementById('committee-access');
+    panel.innerHTML='<div><h2>Committee desk</h2><p>'+ (canCreate()?'Signed in as '+escape(boardMember.email):'Everyone can browse. Admitted committee members can sign in to create a session folder.')+'</p></div><div class="actions">'+(canCreate()?'<button type="button" class="primary" id="new-session">Create New Session</button><button class="under" id="board-logout">Sign out</button>':'<button type="button" class="outline" id="board-login">Committee sign-in</button>')+'</div>';
+    panel.querySelector('#board-login')?.addEventListener('click',()=>committeeDialog(false));
+    panel.querySelector('#new-session')?.addEventListener('click',()=>committeeDialog(true));
+    panel.querySelector('#board-logout')?.addEventListener('click',()=>{window.boroughAPI.logout();boardMember=null;fillCollection()});
+  }
+  function committeeDialog(create,activate=false){
+    const dlg=document.createElement('dialog');dlg.className='desk-dialog';dlg.setAttribute('aria-labelledby','desk-heading');
+    const input=(name,label,type='text',max=120)=>'<label>'+label+'<input name="'+name+'" type="'+type+'" required maxlength="'+max+'" '+(type==='email'?'autocomplete="username"':type==='password'?'autocomplete="current-password"':'')+'></label>';
+    dlg.innerHTML='<button class="dialog-close" aria-label="Close committee desk">×</button><div class="kicker">B// COMMITTEE DESK</div><h2 id="desk-heading">'+(create?'Create New Session':activate?'Activate committee account':'Committee sign-in')+'</h2>'+
+      (create?'<p>Open a folder for a gathering in a specific neighborhood.</p><form>'+input('neighborhood','Neighborhood or location')+input('title','Session title')+input('date','Session date','date')+input('place','Meeting place or venue status')+'<label>Map center latitude<input type="number" name="mapLatitude" min="-84" max="84" step="any" required></label><label>Map center longitude<input type="number" name="mapLongitude" min="-179" max="179" step="any" required></label><label>Session purpose<textarea name="desc" maxlength="2000" required></textarea></label><button class="primary">Create session folder</button></form>':
+      '<p>Use your activated committee account. A board invitation is required for access.</p>'+(connected()?'<form>'+input('email','Committee email','email')+(activate?input('token','Private invitation or owner setup code','password',160):'')+input('password',activate?'Choose a password (at least 12 characters)':'Password','password',128)+'<button class="primary">'+(activate?'Activate account':'Sign in')+'</button></form>'+(activate?'':'<button class="under activation-link" type="button">Activate an invited account</button>'):'<p class="offline-message">This local preview has no committee account service connected. Sign-in and session creation require the committee API.</p>'))+'<output role="status"></output>';
+    document.body.append(dlg);dlg.querySelector('.dialog-close').onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();dlg.showModal();
+    dlg.querySelector('.activation-link')?.addEventListener('click',()=>{dlg.close();committeeDialog(false,true)});
+    const form=dlg.querySelector('form');
+    if(activate && form){form.elements.password.minLength=12;form.elements.password.autocomplete='new-password';form.elements.token.autocomplete='off';}
+    if(!form)return;
+    form.onsubmit=async e=>{
+      e.preventDefault();const submit=form.querySelector('button');submit.disabled=true;
+      const data=Object.fromEntries(new FormData(form));const status=dlg.querySelector('output');
+      try{
+        if(create){
+          boardMember=await window.boroughAPI.me();
+          if(!canCreate())throw new Error('Your committee access has expired. Sign in again.');
+          const id=crypto.randomUUID();
+          const session=await window.boroughAPI.createSession({...data,mapLatitude:Number(data.mapLatitude),mapLongitude:Number(data.mapLongitude),id,code:'FN'+id.slice(0,8).toUpperCase(),endDate:data.date,tags:[],notes:[],options:[],art:'blocks',poll:''});
+          registry.set(session.code,session);dlg.close();location.hash='/sessions/'+encodeURIComponent(session.code);
+        }else{
+          if(activate)await window.boroughAPI.activate(data);
+          boardMember=await window.boroughAPI.login({email:data.email,password:data.password});
+          if(!canCreate())throw new Error('An active committee membership is required to create sessions.');
+          dlg.close();fillCollection();document.getElementById('new-session')?.focus();
+        }
+      }catch(error){status.textContent=error.message;}finally{submit.disabled=false;}
+    };
+  }
+  function boundsFor(s){
+    if(s?.code===sessionCode)return midwoodBounds;
+    if(!Number.isFinite(s?.mapLatitude)||!Number.isFinite(s?.mapLongitude))return null;
+    const lat=s.mapLatitude,lon=s.mapLongitude,dx=.01/Math.cos(lat*Math.PI/180);
+    return {west:lon-dx,east:lon+dx,south:lat-.01,north:lat+.01};
+  }
+  function showOtherSession(s,section,detail){
+    const root='#/sessions/'+encodeURIComponent(s.code);
+    const writing=articles.filter(a=>a.sessionCode===s.code);
+    const tabs=[['','About the session'],...(writing.length?[['journal','Journal']]:[]),...(boundsFor(s)?[['map','Session map'],['fieldnotes','Field notes']]:[]),['assembly','Assembly'],['records','Records & materials']];
+    if(!tabs.some(([k])=>k===section)){location.hash=root;return}
+    let inside='';
+    if(section==='map')inside=mapPage(detail);
+    if(section==='journal'){
+      const article=writing.find(a=>a.id===detail)||writing[0];
+      inside='<nav class="guide-picker" aria-label="Session journal pages">'+writing.map(a=>'<a href="'+mapHref('journal',a.id)+'">'+escape(a.title)+'</a>').join('')+'</nav><article class="pad-surface"><h2>'+escape(article.title)+'</h2><p>'+escape(article.author)+'</p>'+article.body.map(para=>'<p>'+escape(para)+'</p>').join('')+'</article>';
+    }
+    if(section==='records')inside=mappedRecordList();
+    if(section==='fieldnotes')inside=detail.startsWith('pin-')?pinPage(detail.slice(4)):'<form id="field-note" class="pad-surface"><label for="place">Place or nearest intersection</label><input name="place" id="place" maxlength="85" required>'+locationFields()+'<label for="note">Your observation</label><textarea id="note" name="note" required maxlength="1200"></textarea><p>'+mapNotice()+'</p><button class="primary" value="pin">Add to session map</button><output role="status"></output></form>';
+    const h=section?tabs.find(([k])=>k===section)[1]:escape(s.title);
+    main.innerHTML='<div class="wrap dossier"><nav class="trail" aria-label="Breadcrumb"><a href="#/home">Home</a> / <a href="#/sessions">Sessions</a> / <a href="'+root+'">'+escape(s.neighborhood)+'</a></nav>'+
+      '<div class="dossier-bar"><div><span>'+escape(s.neighborhood)+'</span><strong>'+escape(s.title)+'</strong></div><a href="'+root+'" '+(section===''?'aria-current="page"':'')+'>About the session</a></div>'+folderNavigation(root,tabs,section)+'<div class="dossier-sheet"><h1 class="page-title">'+h+'</h1>'+
+      (section?inside:'<p class="lede">'+escape(s.desc)+'</p><dl class="factlist"><div><dt>Neighborhood</dt><dd>'+escape(s.neighborhood)+'</dd></div><div><dt>When</dt><dd>'+escape(s.date)+'</dd></div><div><dt>Where</dt><dd>'+escape(s.place)+'</dd></div></dl>')+'</div></div>';
+    if(section==='map')bindMap(detail);
+    if(section==='fieldnotes' && !detail.startsWith('pin-'))bindForm(detail);
+  }
+  let refreshing=false;
+  const onWall=()=>['/board','/project'].includes(route());
+  async function refreshArchive(){
+    if(!window.boroughAPI || refreshing)return;
+    refreshing=true;
+    try{
+      const midwood=registry.get(sessionCode);
+      if(onWall() && midwood && archiveReady){
+        const entries=await window.boroughAPI.entries(midwood.id);
+        let added=false;
+        for(const entry of entries){
+          if(entry.sessionId!==midwood.id || pinsFor(sessionCode).has(entry.id))continue;
+          const pin=decodePin(entry,midwoodBounds);
+          if(pin){pinsFor(sessionCode).set(pin.id,pin);added=true;}
+        }
+        feedState='live';
+        if(onWall()){if(added)updateWall();else wallStatus();}
+        else if(added && mapCode===sessionCode && /\/(map|records)(\/|$)/.test(route()))render();
+        return;
+      }
+      const state=await window.boroughAPI.read();
+      const beforeCount=registry.size;
+      if(!archiveReady)articles=await window.boroughAPI.journal().catch(()=>[]);
+      let pinsChanged=false;
+      for(const s of state.sessions)if((!s.sample || s.code===sessionCode) && /^[a-z0-9]{3,12}$/i.test(s.code))registry.set(s.code,s);
+      const byId=new Map([...registry.values()].map(s=>[s.id,s]));
+      for(const entry of state.entries){
+        const matched=byId.get(entry.sessionId);
+        const bounds=boundsFor(matched);if(!bounds)continue;
+        const p=decodePin(entry,bounds);if(p && !pinsFor(matched.code).has(p.id)){pinsFor(matched.code).set(p.id,p);if(matched.code===mapCode)pinsChanged=true;}
+      }
+      const initial=!archiveReady;archiveReady=true;
+      feedState=registry.has(sessionCode)?'live':'retry';
+      if(onWall()) updateWall();
+      else if(route()==='/sessions' && (initial || beforeCount!==registry.size))fillCollection();
+      else if((initial && route().startsWith('/sessions/') && !document.getElementById('field-note')) || (pinsChanged && (route().includes('/map') || route().includes('/records'))))render();
+    }catch{feedState='retry';if(onWall())wallStatus();else if(route()==='/sessions')fillCollection();else if(!archiveReady && document.querySelector('.inner [role=status]')) main.innerHTML=page('SESSIONS','<p>The session service is unavailable. Reopen this folder to try again.</p><a href="#/sessions">Return to Sessions</a>');}finally{refreshing=false;}
+  }
+
+  function closeMenu() { nav.classList.remove('open'); menu.setAttribute('aria-expanded','false'); }
+  menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));});
+  const outsideMenu=target=>target instanceof Node && !nav.contains(target) && !menu.contains(target);
+  document.addEventListener('pointerdown',event=>{if(outsideMenu(event.target))closeMenu();});
+  document.addEventListener('focusin',event=>{if(outsideMenu(event.target))closeMenu();});
+  // Focus inside the session frame does not reach this document.
+  window.addEventListener('blur',closeMenu);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&nav.classList.contains('open')){closeMenu();menu.focus();}});
+  document.querySelector('.skip').addEventListener('click',event=>{event.preventDefault();main.focus();});
+  nav.addEventListener('click',event=>{if(event.target.closest('a')) closeMenu();});
+  // Old bookmarks open the corresponding material inside its session folder.
+  function canonical(path) {
+    if(path==='/sessions/midwood-002' || path==='/sessions/midwood-002/suggest')return path.replace('/sessions/midwood-002',proposalPath);
+    if(path==='/' || path==='/about' || path==='/about/')return '/home';
+    const [,key,id,oldTab,photo] = path.split('/');
+    if(key==='sessions' && id===sessionCode && oldTab==='photos') return fileHref('assembly',photo).slice(1);
+    const material = {journal:'journal',atlas:'atlas','field-note':'fieldnotes',notepad:'fieldnotes',records:'records',archives:'records',session:'assembly'};
+    if (!Object.hasOwn(material,key)) return path;
+    if (['session','records','archives'].includes(key) && id && id!==sessionCode) return '/sessions';
+    if(key==='records' && !id) return folderPath;
+    const detail=key==='notepad'?'notepad':(['journal','atlas','field-note'].includes(key)?id:'');
+    return fileHref(material[key],detail).slice(1);
+  }
+  const notice=document.querySelector('.cookie-notice'),settings=document.getElementById('cookie-settings');
+  let consentReturn;
+  function showConsent(focus=false){
+    notice.hidden=false;
+    if(focus){consentReturn=document.activeElement;notice.querySelector('button').focus({preventScroll:true});}
+  }
+  settings.onclick=()=>showConsent(true);
+  notice.onclick=event=>{
+    const choice=event.target.closest('[data-consent]');
+    if(!choice)return;
+    window.boroughPrivacy.set(choice.dataset.consent==='accept');
+    if(consentReturn?.isConnected)consentReturn.focus({preventScroll:true});
+    else main.focus({preventScroll:true});
+    consentReturn=null;
+  };
+  window.addEventListener('borough:privacy',()=>{
+    notice.hidden=Boolean(window.boroughPrivacy.choice());
+    loadSavedPages();
+    const rememberBox=main.querySelector('#remember-notepad');
+    if(rememberBox)rememberBox.checked=remember;
+  });
+  if(!window.boroughPrivacy.choice())showConsent();
+  let stopAboutWalk;
+  // Keep each browser history entry independent, including repeated visits to a route.
+  const views = new Map(), recentViews = new Map();
+  let activeEntry, activePath, activeDepth, lastY = window.scrollY;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.addEventListener('scroll', () => {
+    if (activePath === canonical(route())) lastY = window.scrollY;
+  }, {passive:true});
+
+  function captureView() {
+    if (!activeEntry) return;
+    const boardTab=main.querySelector('.wall-folder-tab');
+    const view={
+      focusId:main.contains(document.activeElement)?document.activeElement.id:'',
+      focusHref:main.contains(document.activeElement)?document.activeElement.closest('a')?.getAttribute('href'):null,
+      y:lastY, filter:main.querySelector('#pin-filter')?.value,
+      research:main.querySelector('.research-tabs [aria-selected="true"]')?.id,
+      details:[...main.querySelectorAll('details')].map(el=>el.open),
+      walk:stopAboutWalk?.snapshot(),
+      board:main.querySelector('#wall-filter') ? {
+        filter:main.querySelector('#wall-filter').value, open:boardTab?.getAttribute('aria-expanded')==='true',
+        poster:posterIndex,playing, pin:main.querySelector('#wall-reader:not([hidden]) a.under')?.hash
+      } : null
+    };
+    views.set(activeEntry,view);
+    recentViews.set(activePath,view);
+    return view;
+  }
+  window.addEventListener('pagehide',()=>{
+    lastY=window.scrollY;
+    const view=captureView();
+    if(view)history.replaceState({...history.state,boroughView:view},'');
+  });
+  function beginView(path) {
+    const stored=history.state;
+    const id=stored?.boroughPath===path ? stored.boroughEntry : null;
+    activeEntry=id || crypto.randomUUID();
+    activePath=path;
+    // Depth counts the pages visited on this site before this history entry.
+    activeDepth=stored?.boroughDepth ?? (activeDepth===undefined ? 0 : activeDepth+1);
+    if(!id || stored.boroughDepth===undefined)history.replaceState({...stored,boroughPath:path,boroughEntry:activeEntry,boroughDepth:activeDepth},'');
+    return (id && (views.get(id) || stored.boroughView)) || recentViews.get(path);
+  }
+  function restoreView(view,restoreFocus) {
+    main.querySelectorAll('details').forEach((el,i)=>{ if(i<view.details.length)el.open=view.details[i]; });
+    if(view.research)main.querySelector('.research-tabs')?.querySelector('#'+CSS.escape(view.research))?.click();
+    if(view.board){
+      const filter=main.querySelector('#wall-filter'), folder=main.querySelector('.wall-folder-tab');
+      if(filter){filter.value=view.board.filter;filter.dispatchEvent(new Event('change'));}
+      if(folder && (folder.getAttribute('aria-expanded')==='true')!==view.board.open)folder.click();
+      if(view.board.pin)[...main.querySelectorAll('#wall-surface a')].find(a=>a.hash===view.board.pin)?.click();
+    }
+    if(restoreFocus){
+      const target=(view.focusId && document.getElementById(view.focusId)) ||
+        (view.focusHref && [...main.querySelectorAll('a[href]')].find(a=>a.getAttribute('href')===view.focusHref && a.getClientRects().length));
+      if(target)target.focus({preventScroll:true});
+    }
+    lastY=view.y;
+    window.scrollTo({top:lastY,behavior:'instant'});
+  }
+
+  const backRow=document.querySelector('.back-row');
+  backRow.querySelector('button').onclick=()=>{
+    if(activeDepth>0){history.back();return;}
+    // Opened from a shared link or a new tab: go up one level.
+    const parent=activePath.split('/').slice(0,-1).join('/');
+    location.hash=parent || '/home';
+  };
+
+  const reducedTravel=matchMedia('(prefers-reduced-motion: reduce)');
+  let previousScroll=window.scrollY;
+  const reveal=new IntersectionObserver(entries=>{
+    const delta=window.scrollY-previousScroll;
+    previousScroll=window.scrollY;
+    if(reducedTravel.matches || Math.abs(delta)<3)return;
+    for(const entry of entries){
+      if(!entry.isIntersecting || entry.target.contains(document.activeElement))continue;
+      entry.target.animate([{translate:'0 '+(delta>0?5:-5)+'px',opacity:.94},{translate:'0 0',opacity:1}],{duration:190,easing:'ease-out'});
+    }
+  });
+  function observeSections(){
+    reveal.disconnect();previousScroll=window.scrollY;
+    main.querySelectorAll('section.section-block,.profile-card,.journal-text,.record,.file-samples,.ethos-sheet').forEach(el=>reveal.observe(el));
+  }
+
+  // Home moves one section at a time. Scrolling stays native: once a gesture ends between two
+  // sections, the page finishes the move in that direction. New input always takes over.
+  const mast=document.querySelector('.mast');
+  let travelFrame, settleTimer, gesture=false, touching=false, heading=0, travelY=window.scrollY;
+  function stopTravel(){cancelAnimationFrame(travelFrame);travelFrame=undefined;clearTimeout(settleTimer);}
+  function travelTo(top){
+    const from=window.scrollY, began=performance.now(), time=Math.min(800,420+Math.abs(top-from)*.45);
+    const step=now=>{
+      const t=Math.min(1,Math.max(0,(now-began)/time)), eased=t<.5?4*t**3:1-(-2*t+2)**3/2;
+      window.scrollTo({top:from+(top-from)*eased,behavior:'instant'});
+      travelFrame=t<1?requestAnimationFrame(step):undefined;
+    };
+    travelFrame=requestAnimationFrame(step);
+  }
+  function settle(){
+    if(!gesture || touching || travelFrame)return;
+    gesture=false;
+    if(main.dataset.section!=='home' || reducedTravel.matches || window.visualViewport?.scale>1.05)return;
+    const y=window.scrollY, view=window.innerHeight, top=mast.offsetHeight+16;
+    const end=document.documentElement.scrollHeight-view;
+    const starts=[...main.querySelectorAll('[data-panel]')].map((el,i)=>i?el.getBoundingClientRect().top+y-top:0);
+    const next=starts.find(start=>start>y+4);
+    if(next===undefined || y>=end-2)return;
+    const edge=next-y+top;
+    // The boundary must be on screen, with a clear part of the destination already showing.
+    if(heading>0 && edge<view*.84)travelTo(Math.min(next,end));
+    else if(heading<0 && edge<view && edge>top+(view-top)*.16){
+      const previous=starts.filter(start=>start<=y+4).pop();
+      // A section taller than the screen is entered from its end, so nothing is skipped.
+      const target=Math.max(previous,next+top-view);
+      if(target<y-4)travelTo(target);
+    }
+  }
+  function waitToSettle(){clearTimeout(settleTimer);if(gesture && !touching)settleTimer=setTimeout(settle,130);}
+  window.addEventListener('scroll',()=>{
+    const moved=window.scrollY-travelY;travelY=window.scrollY;
+    if(travelFrame)return;
+    if(moved)heading=Math.sign(moved);
+    waitToSettle();
+  },{passive:true});
+  window.addEventListener('wheel',event=>{stopTravel();gesture=!event.ctrlKey;waitToSettle();},{passive:true});
+  window.addEventListener('touchstart',()=>{stopTravel();touching=true;gesture=false;},{passive:true});
+  window.addEventListener('touchmove',()=>{gesture=true;},{passive:true});
+  for(const type of ['touchend','touchcancel'])window.addEventListener(type,event=>{touching=event.touches.length>0;waitToSettle();},{passive:true});
+  window.addEventListener('pointerdown',stopTravel);
+  window.addEventListener('keydown',event=>{
+    stopTravel();
+    gesture=['ArrowDown','ArrowUp','PageDown','PageUp',' '].includes(event.key) && !event.target.closest?.('a,button,input,select,textarea,summary');
+  });
+
+  // Pictures and videos shimmer in their own space until there is something to show.
+  const mediaSelector='img:not(.archive-lockup):not([src$="borough.svg"]),video';
+  function markLoading(el){
+    el.classList.remove('media-failed');
+    const waiting=el.tagName==='VIDEO' ? el.networkState===el.NETWORK_LOADING && el.readyState<2 : !el.complete;
+    el.classList.toggle('media-loading',waiting);
+  }
+  function mediaReady(event){
+    const el=event.target;
+    if(!el.matches?.(mediaSelector) || !el.classList.contains('media-loading'))return;
+    el.classList.remove('media-loading');
+    if(!reducedTravel.matches)el.animate([{opacity:.2},{opacity:1}],{duration:280,easing:'ease-out'});
+  }
+  for(const type of ['load','loadeddata'])main.addEventListener(type,mediaReady,true);
+  // A video stops downloading by itself when it only preloads its details.
+  main.addEventListener('suspend',event=>event.target.classList.remove('media-loading'),true);
+  for(const type of ['loadstart','waiting'])main.addEventListener(type,event=>markLoading(event.target),true);
+  main.addEventListener('error',event=>{
+    const el=event.target.tagName==='SOURCE' ? event.target.closest('video') : event.target;
+    if(!el?.matches?.(mediaSelector) || (el!==event.target && el.networkState!==el.NETWORK_NO_SOURCE))return;
+    el.classList.remove('media-loading');el.classList.add('media-failed');
+  },true);
+  new MutationObserver(changes=>{
+    for(const change of changes){
+      if(change.type==='attributes'){if(change.target.matches(mediaSelector))markLoading(change.target);continue;}
+      for(const node of change.addedNodes){
+        if(node.nodeType!==1)continue;
+        if(node.matches(mediaSelector))markLoading(node);
+        node.querySelectorAll(mediaSelector).forEach(markLoading);
+      }
+    }
+  }).observe(main,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
+
+  // One line-icon family for the whole site: Lucide (ISC License, © Lucide Icons and Contributors),
+  // the set already used inside the session workspace. Icons are decorative; the words stay.
+  const iconArt = {
+    right: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+    left: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    out: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+    close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    minus: '<path d="M5 12h14"/>',
+    home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    folder: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+    map: '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+    pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+    mail: '<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>',
+    note: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
+    book: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
+    atlas: '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+    archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+    chat: '<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>',
+    poll: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    calendar: '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+    play: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
+    pause: '<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>',
+    zoom: '<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>',
+    screen: '<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>',
+    download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+    file: '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+    image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+    lock: '<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    cookie: '<path d="M11 17h.01"/><path d="M11.496 2c.324-.016.558.292.529.615a4 4 0 0 0 4.235 4.368.713.713 0 0 1 .758.757 4 4 0 0 0 4.366 4.237c.323-.03.63.204.614.527a10 10 0 0 1-2.915 6.566A1 1 0 1 1 4.93 4.918 10 10 0 0 1 11.496 2"/><path d="M12 12h.01"/><path d="M16 16h.01"/><path d="M16 3h.01"/><path d="M21 4h.01"/><path d="M21 8h.01"/><path d="M7 14h.01"/><path d="M9 8h.01"/>',
+    list: '<path d="M8 5h13"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="M3 10a2 2 0 0 0 2 2h3"/><path d="M3 5v12a2 2 0 0 0 2 2h3"/>',
+    landmark: '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
+    status: '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/>',
+    walk: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+    idea: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+    pen: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+    save: '<path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/>',
+    logout: '<path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>'
+  };
+  function icon(name,place=''){
+    const holder=document.createElement('template');
+    holder.innerHTML='<svg class="icon '+place+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+iconArt[name]+'</svg>';
+    return holder.content.firstChild;
+  }
+  const leadIcons = [
+    ['#site-nav a[href="#/home"],.trail a[href="#/home"]','home'],
+    ['#site-nav a[href="#/sessions"],.footer-links a[href="#/sessions"],.desk-cta','folder'],
+    ['#site-nav a[href="#/board"]','map'],['#site-nav a[href="#/committee"]','users'],
+    ['#site-nav a[href="#/contact"],.footer-links a[href="#/contact"],.record a[href^="mailto:"]','mail'],
+    ['.footer-links a[href$="sitemap.xml"]','list'],['#cookie-settings','cookie'],
+    ['[data-consent=accept]','check'],['[data-consent=decline]','close'],
+    ['.folder-links a[href$="/map"],.pin-index .primary','pin'],['.folder-links a[href$="/fieldnotes"],.pad-tab,.sheet-label a[href$="/notepad"],#format-map','note'],
+    ['.folder-links a[href$="/journal"]','book'],['.folder-links a[href$="/atlas"],#format-atlas','atlas'],
+    ['.folder-links a[href$="/records"],#format-records','archive'],['.folder-links a[href$="/suggest"],a.primary[href$="/suggest"]','idea'],
+    ['.folder-links a[href$="/assembly-002"],.dossier-bar>a','info'],['.assembly-when,.catalog-date,.gathering-label','calendar'],
+    ['#format-assembly,[data-activity=discussion],.record a[href*="whatsapp"]','chat'],['[data-activity=poll]','poll'],
+    ['.record a[href*="aiabrooklyn.org"]','landmark'],['.book-close','close'],['.guide-zoom','zoom'],
+    ['.assembly-album>summary,a.under[href$="event-poster.svg"]','image'],['#board-login','lock'],['#board-logout','logout'],['#new-session','plus'],
+    ['.wall-mode[href="#/project"]','screen'],['.wall-mode[href="#/board"]','close'],['#content a[href$=".pdf"]','file'],
+    ['.walk-play,#poster-play','play',/^Play/],['.walk-play,#poster-play','pause',/^Pause/],
+    ['#content button','pin',/^Add to session map/],['#content button','save',/^Keep in my notepad/],['#content button','archive',/^Review for the/],
+    ['#content button','download',/^Download/],['#content button','mail',/email draft/i],
+    ['.photo-controls a,.page-turn a','left',/^Previous/],
+    ['.factlist dt','status',/^Status$/],['.factlist dt','calendar',/^When$/],['.factlist dt','pin',/^Where$/],
+    ['.factlist dt','users',/^Assembly$/],['.factlist dt','walk',/^Fieldwork$/],['.factlist dt','idea',/^Lab$/]
+  ];
+  const endIcons = [
+    ['.photo-controls a,.page-turn a','right',/^Next/],
+    ['#content a.primary:not(.desk-cta),.catalog-folder .file-action','right'],
+    ['.profile-body a,.history-links a[href^="http"],#content a.under[href^="http"]','out']
+  ];
+  const glyphs = {'→':'right','←':'left','↗':'out','×':'close','−':'minus','+':'plus'};
+  function addIcons(root){
+    // Arrows typed in the copy become the matching drawn icon.
+    root.querySelectorAll('a,button').forEach(control=>{
+      if(!/[→←↗×−+]/.test(control.textContent))return;
+      const texts=[], walker=document.createTreeWalker(control,NodeFilter.SHOW_TEXT);
+      while(walker.nextNode())texts.push(walker.currentNode);
+      for(const text of texts){
+        const found=text.data.match(/^(\s*)([→←↗×−+])(\s|$)|(^|\s)([→←↗×−+])\s*$/);
+        if(!found)continue;
+        const glyph=found[2] || found[5], at=text.data.indexOf(glyph,found.index);
+        const rest=text.splitText(at);rest.data=rest.data.slice(1);
+        rest.before(icon(glyphs[glyph]));
+      }
+    });
+    for(const [rules,place] of [[leadIcons,'lead'],[endIcons,'end']])for(const [selector,name,words] of rules)
+      root.querySelectorAll(selector).forEach(el=>{
+        if(el.querySelector(':scope .icon') || (words && !words.test(el.textContent.trim())))return;
+        el[place==='lead'?'prepend':'append'](icon(name,place));
+      });
+  }
+  let iconsDue=false;
+  new MutationObserver(()=>{
+    if(iconsDue)return;
+    iconsDue=true;
+    queueMicrotask(()=>{iconsDue=false;addIcons(document);});
+  }).observe(document.body,{childList:true,subtree:true});
+  addIcons(document);
+
+  const canonicalLink=document.head.appendChild(Object.assign(document.createElement('link'),{rel:'canonical'}));
+  const robots=document.head.appendChild(Object.assign(document.createElement('meta'),{name:'robots'}));
+  function describeForSearch(path,found){
+    const address=path.startsWith('/home')?'/':path==='/project'?'/board':path;
+    canonicalLink.href='https://www.aiabrooklynurbanism.com'+address;
+    robots.content=found?'index,follow':'noindex';
+  }
+
+  function render(moveFocus = false) {
+    captureView();
+    stopTravel();gesture=false;
+    stopAboutWalk?.();stopAboutWalk=undefined;
+    clearInterval(posterTimer);
+    const fromPin=Boolean(document.activeElement?.closest('.map-pin,.pin-row'));
+    const fromJournalMapLink=Boolean(document.activeElement?.closest('.journal-text a[href*="/map/"]'));
+    const action=document.activeElement?.closest('.photo-controls a, .page-turn a')?.textContent;
+    const path=canonical(route());
+    // Once a visitor moves on from a plain path, keep the familiar #/ address.
+    if(path!==route() || (hosted && location.hash && pathRoute()!=='/')) history.replaceState(history.state,'',(hosted?'/':'')+'#'+path);
+    const view=beginView(path);
+    if(view?.filter!==undefined)activeFilter=view.filter;
+    if(view?.board){posterIndex=view.board.poster;playing=view.board.playing;}
+    const [,root,code,section='',rawDetail='']=path.split('/');
+    document.body.classList.toggle('projecting',path==='/project');
+    let detail; try{detail=decodeURIComponent(rawDetail)}catch{detail=''}
+    mapCode=root==='sessions' && registry.has(code)?code:sessionCode;
+    geo=boundsFor(registry.get(mapCode))||midwoodBounds;
+    const inFolder=root==='sessions' && code===sessionCode && sections.some(([key])=>key===section);
+    const readingHistory=inFolder && section==='records' && detail==='history';
+    const nativePath=!readingHistory && (inFolder || registry.has(code)) && ['records','assembly'].includes(section)
+      ? '/'+(section==='assembly'?'session':'records')+'/'+code : '';
+    displayWorkspace(nativePath);
+    main.classList.toggle('has-workspace',Boolean(nativePath));
+    let title;
+    if(inFolder){
+      const pages={
+        '':overview, journal:()=>guide(detail), atlas:()=>atlas(detail),
+        map:()=>mapPage(detail), fieldnotes:()=>detail==='notepad'?savedPad():detail.startsWith('pin-')?pinPage(detail.slice(4)):notebook(detail),
+        assembly:()=>recordIntro(true)+'<details class="assembly-album" '+(detail?'open':'')+'><summary>Browse site photographs</summary>'+photos(detail)+'</details>', records:()=>readingHistory?historyFolder():recordIntro(false)+historyFolderLink()+mappedRecordList()
+      };
+      main.innerHTML=folder(section,pages[section]());
+      if(section==='assembly'){
+        main.querySelector('#opening-activities').onclick=event=>{
+          const button=event.target.closest('button[data-activity]');
+          if(!button)return;
+          recordFrame.focus({preventScroll:true});
+          recordFrame.scrollIntoView({block:'start'});
+          pendingActivity=button.dataset.activity;
+          transferActivity();
+        };
+      }
+      title=(readingHistory?'Midwood streets & places':sections.find(([key])=>key===section)[1])+' · Room to gather';
+      if(section==='map') bindMap(detail);
+      if(section==='fieldnotes' && !detail.startsWith('pin-')) {
+        if(detail==='notepad') fillSavedPad(); else bindForm(detail);
+      }
+    } else if(path===proposalPath || path===proposalPath+'/suggest'){ proposalFolder(section);title=section?'Place suggestion · Assembly 002':'Assembly 002'; }
+    else if(root==='sessions' && registry.has(code)){ showOtherSession(registry.get(code),section,detail);title=registry.get(code).title; }
+    else if(onWall()){showBoard(root==='project');title=root==='project'?'Midwood projection board':'Midwood live board';if(moveFocus)refreshArchive();}
+    else if(root==='sessions' && code && connected() && !archiveReady){ main.innerHTML=page('SESSIONS','<p role="status">Loading the session folder…</p>');title='Sessions'; }
+    else if(root==='sessions' && !code){ main.innerHTML=collection();fillCollection();title='Sessions'; }
+    else if(root==='home' && (!code || path==='/home/research' || path==='/home/pillars')){ main.innerHTML=home();title='Home';stopAboutWalk=bindStreetWalk(main.querySelector('.about-walk'),view?.walk);bindResearchFiles(); }
+    else if(root==='committee' && !code){ main.innerHTML=committee();title='Committee'; }
+    else if(root==='contact' && !code){ main.innerHTML=contact();title='Contact'; }
+    else {
+      main.innerHTML=page('PAGE NOT FOUND',intro('B// BOROUGH','Page not found.','Choose a gathering from the Midwood collection.')+'<a class="primary" href="#/sessions">Sessions</a>');
+      title='Page not found';
+    }
+    document.title=title+' — B// Borough';
+    describeForSearch(path,title!=='Page not found');
+    backRow.hidden=root==='home' || root==='project';
+    nav.querySelectorAll('a').forEach(a=>{
+      if(a.hash==='#/'+root)a.setAttribute('aria-current',inFolder?'location':'page');
+      else a.removeAttribute('aria-current');
+    });
+    closeMenu();
+    const withinMaterial=inFolder && detail && main.dataset.section===section;
+    main.dataset.section=inFolder?section:root;
+    observeSections();
+    if(view){
+      if(moveFocus)main.focus({preventScroll:true});
+      restoreView(view,moveFocus);return;
+    }
+    lastY=window.scrollY;
+    if(path==='/home/research' || path==='/home/pillars'){
+      const heading=main.querySelector(path==='/home/pillars'?'#pillars-heading':'#formats-heading');heading.tabIndex=-1;
+      heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});return;
+    }
+    if(moveFocus) {
+      if(readingHistory){
+        const heading=main.querySelector('h1');
+        heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'start'});return;
+      }
+      if(section==='journal' && fromPin){
+        const heading=main.querySelector('.journal-text h2');
+        if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'nearest'});return;}
+      }
+      if(section==='map' && fromJournalMapLink){
+        const pin=main.querySelector('.map-pin[aria-current]');
+        if(pin){pin.focus({preventScroll:true});pin.scrollIntoView({block:'nearest'});return;}
+      }
+      if(fromPin && section==='map' && detail){const panel=main.querySelector('#pin-detail');if(panel){panel.focus({preventScroll:true});panel.scrollIntoView({block:'nearest'});return;}}
+      const pick=withinMaterial && main.querySelector('.guide-picker [aria-current],.contact-sheet [aria-current]');
+      const turn=withinMaterial && action && [...main.querySelectorAll('.photo-controls a,.page-turn a')].find(a=>a.textContent===action);
+      if(turn || pick) (turn || pick).focus({preventScroll:true});
+      else { main.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'}); }
+    }
+  }
+  window.addEventListener('hashchange',()=>render(true));
+  window.addEventListener('borough:connected',refreshArchive);
+  render();
+})();

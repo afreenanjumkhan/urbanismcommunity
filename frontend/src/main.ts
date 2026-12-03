@@ -1,18 +1,23 @@
-import { privacy } from "./privacy";
-import { boot, markSessionSynced } from "./sync";
-import { auth, authCall } from "./auth";
-import type { Session } from "./types";
-import { UI_VERSION } from './ui-version';
+import './privacy';
+import '../../prototype/midwood.css';
+import '../../prototype/midwood.js';
+import { api } from './api';
+import { auth } from './auth';
 
-Object.assign(window,{fieldNotes:{privacy,auth,createSession:async(s:Session)=>{await authCall('/sessions','POST',s);markSessionSynced(s.id)}}});
-const root=document.getElementById('root')!;
-root.innerHTML='<div class="fn-boot" role="status" aria-live="polite">Opening the field notes…<div class="fn-skeleton" aria-hidden="true"></div><div class="fn-skeleton" aria-hidden="true"></div></div>';
-
-// 1. Sync the client document with the API (or fall back to local-only).
-// 2. Then load the untouched prototype bundle, which mounts into #root.
-boot().finally(() => {
-  const s = document.createElement("script");
-  s.src = `/legacy/app.js?v=${UI_VERSION}`;
-  s.onerror=()=>{root.textContent='The journal could not load. Check your connection and reload this page.'};
-  document.body.appendChild(s);
-});
+if (api.enabled) {
+  Object.assign(window, {boroughAPI: {
+    read: api.state, entries: api.entries, journal: api.journal, addNote: api.createEntry, createSession: api.createSession,
+    activate: auth.activate, login: auth.login, logout: auth.logout, me: auth.me
+  }});
+  document.body.dataset.connected = 'true';
+  window.dispatchEvent(new Event('borough:connected'));
+  const refresh = () => window.dispatchEvent(new Event('borough:connected'));
+  const route = () => location.hash.slice(1) || location.pathname;
+  const onWall = () => ['/board', '/project'].includes(route());
+  window.setInterval(() => { if (!document.hidden && onWall()) refresh(); }, 5000);
+  window.setInterval(() => {
+    if (!document.hidden && /\/(map|records)(\/|$)/.test(route())) refresh();
+  }, 30000);
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && onWall()) refresh(); });
+}

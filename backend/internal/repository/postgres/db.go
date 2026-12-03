@@ -80,7 +80,7 @@ func (d *DB) Migrate(ctx context.Context) error {
 // Seed inserts the prototype's reference content if the tables are empty.
 func (d *DB) Seed(ctx context.Context) error {
 	var n int
-	if err := d.pool.QueryRow(ctx, `SELECT count(*) FROM sessions`).Scan(&n); err != nil {
+	if err := d.pool.QueryRow(ctx, `SELECT count(*) FROM sessions WHERE code <> 'FN4A2F37D'`).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
@@ -101,7 +101,7 @@ func (d *DB) Seed(ctx context.Context) error {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	for _, s := range seed.Sessions {
-		if _, err := tx.Exec(ctx, insertSession, s.ID, s.Code, s.Title, s.Date, s.EndDate, s.Place, s.Neighborhood, s.Desc, s.Art, js(s.Tags), js(s.Notes), s.Poll, js(s.Options), s.Sample); err != nil {
+		if _, err := tx.Exec(ctx, insertSession, s.ID, s.Code, s.Title, s.Date, s.EndDate, s.Place, s.Neighborhood, s.Desc, s.Art, js(s.Tags), js(s.Notes), s.Poll, js(s.Options), s.Sample, s.MapLatitude, s.MapLongitude); err != nil {
 			return err
 		}
 	}

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "sessions": [
+    {
+      "id": "4a2f37de-746e-4730-a47f-21ae991f5f7e",
+      "code": "FN4A2F37D",
+      "title": "Midwood. Room to gather",
+      "date": "2026-12-15",
+      "endDate": "2026-12-15",
+      "place": "Cortelyou Brooklyn Public Library · 1305 Cortelyou Rd. at Argyle Rd., Brooklyn, NY 11226",
+      "neighborhood": "Midwood",
+      "desc": "Planned neighborhood mixer and public-space conversation, 6:00–7:45 pm ET. Bring an everyday place to the map.",
+      "art": "blocks",
+      "tags": [
+        "Streets",
+        "Community"
+      ],
+      "notes": [
+        "Assembly 001 is planned for December 15, 2026. Meet at Cortelyou Brooklyn Public Library.",
+        "Bring a place you use and describe what makes it work. The two Midwood atlases and the event poster are filed here as preparation materials."
+      ],
+      "poll": "What would you most like to explore together?",
+      "options": [
+        "Everyday public spaces",
+        "Housing and belonging",
+        "Climate and care"
+      ]
+    }
+  ],
+  "entries": [],
+  "replies": [],
+  "materials": [],
+  "notebook": [],
+  "votes": {},
+  "liked": [],
+  "attending": [],
+  "bookmarks": []
+}

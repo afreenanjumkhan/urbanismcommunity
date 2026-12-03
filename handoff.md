@@ -173,3 +173,204 @@ what changed, what was verified, what is next, anything surprising.
 
 **Next**
 - Not committed or pushed. Hover/pointer motion verified by code review, not by an interactive browser session.
+
+## 2026-11-20 · Local Midwood review
+
+- Built the B// campaign home, field journal, two-layer atlas and Assembly 001 pages from the supplied posters and research walls. Added the five named committee portraits and separate professional and committee titles. Afreen confirmed the two titles that LinkedIn did not expose publicly.
+- Restored Records and Archives as top-level folder tabs. The original record tools load on demand. The Midwood folder uses the existing public session code and includes both atlases and the poster. A personal draft can be reviewed in the session composer with separate consent. Historical preview folder CL2026 links to the documented Changing Lanes screening.
+- Verified TypeScript, production build, prototype parity, privacy test, clean diff check and the Markdown export’s source links. Browser checks covered 320/390/768/1440 widths, journal navigation, map switching, menu Escape, required fields, note downloads, explicit notebook persistence and withdrawal. An isolated local contribution and reply appeared in the matching record. Physical microphone capture, external mail delivery and cross-device synchronization remain outside local verification.
+- Preview runs on loopback at http://127.0.0.1:5174/. No publication or push. Pending editorial details include Afreen’s chosen biography and the final venue, registration and accessibility arrangements. See specs/004-midwood-field-guide/review.md.
+
+## 2026-11-21 | Midwood session folders
+The homepage now opens Midwood Sessions. Room to gather groups the journal, fieldnotes, atlas, assembly, records and archives, and site photos in one session folder. The committee has its own About page. Removed Changing Lanes from the preview. Verified folder navigation, mobile layout, the privacy test and production build. Open http://127.0.0.1:5174/#/home for local review.
+
+## 2026-11-21 | Location-based Sessions and the Midwood map
+
+Sessions now indexes neighborhoods. Midwood links journal pages and anonymous, categorized field notes to an offline street map drawn from 655 NYC OTI street-centerline segments. The map supports a place picker, keyboard pin positioning, category filtering, and links back to notes. Assembly contains the credited site photographs. The round chapter artwork from Brooklyn midwood - 7.png (identical to - 8.png) and the existing B// mark appear in the shell, workspace, icons and sharing artwork.
+
+The committee desk uses the existing authenticated API for login, invitation activation and session creation. A new folder can carry its own coordinates, journal articles, notes, records and materials. Future neighborhood basemaps use OpenStreetMap tiles. The Midwood basemap loads locally. Personal drafts remain private until submitted. Production hosting was untouched.
+
+Local review uses Vite on 127.0.0.1:5174, the Go API on 127.0.0.1:58142 and an isolated password-protected PostgreSQL cluster on 127.0.0.1:55434. Portable runtimes, database and the owner activation file are in the Windows user temp directory under Midwood-local-api. The ignored frontend/.env.development.local points to this loopback API. First activation requires the designated owner to choose their own password. The local settings and credentials apply only to this preview.
+
+Verified build, prototype parity, privacy test, Go tests and vet. A PostgreSQL integration test exercised active board creation, anonymous rejection, persistence of map coordinates, independent readers and isolation between session records. Browser checks covered desktop, tablet and mobile, round-trip journal navigation, custom keyboard placement, filtering, map-to-note links, Assembly photo paging and the committee sign-in dialog. The current venue is still to be announced.
+
+## 2026-11-21 | Direct journal pin links
+Red pins and their index entries open the matching Midwood journal page in one action. Returning from a journal focuses its map marker. Field notes link to the journal for a matching place name or coordinates. Verified all three journal round trips, keyboard activation, the Newkirk observation link, and the frontend build.
+
+## 2026-11-21 | Anytime and session-opening folders
+Grouped navigation in Midwood and future folders by when visitors use the materials. The Midwood Assembly opens with a place prompt, direct discussion and poll shortcuts, and an expandable photo collection. Checked desktop and mobile navigation, conversation tab restoration, poll focus, build and prototype parity. This is a navigation distinction without time-based access controls.
+
+## 2026-11-21 | Final local preview
+The collection now offers both participation paths directly. Opening actions wait for the assembly workspace readiness message. Restored the local preview services and added start-local-preview.ps1 to reuse the existing database after a restart. Checked the homepage, both collection shortcuts, poll and discussion focus, a journal pin, the production build, prototype parity and privacy test. The Sessions page is open for review.
+
+## 2026-11-21 | Midwood Assembly 002
+The homepage and Sessions collection now open a dedicated proposal folder. Its overview and place-suggestion tabs use the Assembly 001 cover and dossier styles. Visitors can prepare an email suggestion for the committee. Date and location remain open. Checked keyboard entry and both tabs in the local browser. Production build and prototype parity passed.
+
+## 2026-11-21 | Live Midwood homepage and projector
+Paired the shared Assembly 001 map with six full campaign posters on the homepage and a dedicated projector route. The poster clock runs every 30 seconds with manual and pause controls. Visible boards read session entries every five seconds and append new colored pins without closing the current reading or resetting the poster. The Sessions folder opens from a three-poster cover. Checked the real local feed, projector fit, and a two-tab simulated contribution with connection recovery, keyboard navigation and four viewport widths. Build, parity and privacy checks passed. Event attendees on separate devices will need a reachable shared preview URL. All work is local.
+
+## 2026-11-21 | Homepage as an open Midwood folder
+Home now uses the Sessions cover styling and the Assembly 001 material navigation, including the anytime and opening-activity groups. Its cover tab folds the map, poster sheets and gathering details in place. Verified keyboard folding, Journal navigation and matching tab destinations, four viewport widths, poster rotation, live note delivery in an isolated two-tab test, projector fit, frontend build and prototype parity. All changes stayed local.
+
+## 2026-11-21 | Assembly entry tab
+Combined the timing cue and Assembly link into one folder tab, labeled When we meet / Open Assembly. Mobile uses a full-width action. Confirmed keyboard navigation to the opening activities, current-page state, responsive layout, live-board regression tests, build and parity. Local preview only.
+
+## 2026-11-21 | Mission, five pillars and public research
+Home introduces the living record above the Midwood folder. General About includes the five pillars with the supplied credits and new street-level prompts, four editorial formats linked to current Midwood material, a living-record example, and the existing committee profiles. Verified keyboard entry from Home, all four links, mobile layout, roster, build, parity and live board tests. Preview remains local.
+
+## 2026-11-23 | Interactive mission welcome
+On first Home entry in a tab, the welcome card offers immediate assembly browsing, five turnable pillar cards and the full About page. Visitors can reopen it from the mission link. Direct session and projection routes bypass it. Verified all five cards, narrow phone access, Enter and Escape, focus return, reload behavior, existing assembly and projection checks, build and prototype parity. Local preview only.
+
+## 2026-11-23 | Neighborhood walk through the five pillars
+Replaced the welcome card with an original sectional elevation of an imagined Brooklyn block. An animated pedestrian moves among five labeled stops, each paired with a scenario and an attributed committee pillar. The walk opens on first Home or About entry, replays from About, and allows immediate assembly access. Tested timed progression, pause, direct stops, reduced motion, keyboard dismissal, narrow phone layout, live-board workflows, build and parity. The preview is local.
+
+## 2026-11-23 | About, Committee and session navigation
+
+About now opens the annotated neighborhood walk inline. Selecting a stop moves the red-capped fieldworker, highlights the stop and calls out a drawing detail. Committee has its own route and navigation item with all five profiles. First arrival at Home retains the welcome walk. Home keeps the live map and poster board with one link into Assembly 001, where visitors find the material tabs. Local preview checks cover desktop and phone navigation, direct Committee reload, all portraits, reduced motion, keyboard access and the session board.
+
+## 2026-11-23 | Illustrated first arrival
+
+The site address opens About on a first visit, with the walker at the shaded bench, the opening mission question and immediate access to the five-stop walk or Assembly 001. The separate welcome dialog has been removed. Explicit destinations retain their own URLs. A returning tab opens Home, and visitors who opted into device storage can also return to Home across tabs. Checked the opening choices and drawing at desktop and phone sizes, keyboard and reduced-motion controls, folder navigation and the live board. Local preview only.
+
+## 2026-11-23 | About as the website entrance
+
+The root address and the local launcher open About on every visit. The walker arrives at the bench and progresses automatically when motion is enabled. Visitors can pause, select a street stop or enter Assembly 001 from the first screen. Sessions opens directly to its folder collection. Verification covers the visible opening controls on phone and desktop, reduced motion, repeat visits, deep links and the live board.
+
+## 2026-11-23 | Mission on Home and dedicated Live board
+
+The root, Home and old About links open the same illustrated mission. Sessions keeps the folder collection. Live board opens the Midwood map and rotating posters, with projector exit returning to the board. Only the board and projector poll for live entries every five seconds. Confirmed desktop and phone entry, mobile navigation, legacy About links, profile cards, folder selection, poster timing, live note updates, projector exit, production build and prototype parity. Local preview only.
+
+## 2026-11-23 | Interactive research formats
+
+Replaced the four flat editorial cards with a tabbed folder showing credited Midwood material for Field Notes, Urban Index, Conversations and City Archive. The local section link is #/home/research. Tested keyboard selection, four preview images and destinations, phone layout, prototype parity and the frontend build. The earlier street walk design is preserved.
+
+## 2026-11-23 | Assembly 002 location open
+
+Updated the Assembly 002 card, folder, suggestion prompt and email subject to leave its location undecided. Previous folder and suggestion URLs resolve to the new assembly-002 route. Verified the card and suggestion navigation in the local browser and passed frontend build and parity checks.
+
+## 2026-11-23 | Consistent site typography
+
+The guide and embedded session tools use local Figtree, including headings, research tabs, controls and the street annotation. Page titles share a responsive scale. The preview server permits the canonical font directory and the shell preloads the regular face. Verified the browser loaded Figtree, checked rendered text on the primary routes and in the session frames, and reviewed desktop and small-phone layouts. All changes stayed local.
+
+## 2026-11-23 | Midwood history folder and session cover
+
+Added six cited street and place histories to the Midwood Records & archives folder, with five local image thumbnails and a linked transcription for the Kings Highway cornerstone. Both the Sessions collection and the Midwood overview feature the credited collage from the supplied atlas. Restarted the local frontend and verified the build, prototype parity, mobile layout, folder navigation and browser checks. The original ceremony photograph is available through its library record.
+
+
+## 2026-11-25 | Midwood assembly invitation and record folder
+
+Reworked the local assembly header around the poster, date, time, venue and contribution action. Replaced the large record callout with a folder header and conversation link. The committee poster and two atlases now have illustrated links that stack as compact rows on phones. Verified the build, prototype parity, 1366 px and 390 px layouts, contribution and upload dialogs, plans, tabs, material URLs and navigation in both directions. Local preview only.
+
+## 2026-11-25 | Illustrated street walk and five pillars
+
+Detailed the conceptual Brooklyn street section with foliage, shop displays, furnishings and rooftop features. Visitors can select a scene directly and view its enlarged detail. Birds, a falling leaf and the shop sign follow the walk playback and reduced-motion preferences. Reflowed the five principles with their source credits and field questions, including a direct #/home/pillars link. Verified all five stops, keyboard navigation, pause, reduced motion, title and question spacing from 320 to 1280 px, prototype parity and the frontend build. Local preview only.
+
+## 2026-11-25 | Session poll highlight
+
+Opening the session poll scrolls to a named, focused poll card with a burgundy outline, tinted surface and matching Session poll label. The highlight follows keyboard focus through the choices and clears when focus leaves. Verified mouse and keyboard entry, repeated opening, switching to discussion, phone and desktop placement, frontend build and prototype parity in the local preview.
+
+## 2026-11-25 | Upstairs table plant
+
+Centered the upstairs plant on its table in the homepage street drawing and verified that the pot base meets the tabletop in the served SVG.
+
+Refreshed the street drawing URL in both homepage views and rebuilt the frontend to replace the older bundled illustration. Checked the rendered upstairs table in a browser close-up.
+
+## 2026-11-25 | AIA Brooklyn walker cap
+
+The homepage walker wears a red AIA BK cap. The walk caption and accessible image label identify the guide as an AIA Brooklyn member. Verified desktop and phone rendering, stop selection, the frontend build and prototype parity. Local preview only.
+
+## 2026-11-25 | Storyteller at the opening
+
+The AIA BK guide introduces the illustrated walk beside the mission headline with a gesture and a first-person invitation to the bench. The opening and walking figures share the same artwork. Verified desktop and phone layouts, stop selection, prototype parity and the local frontend build.
+
+## 2026-11-25 | Guided walk opening
+
+The guide welcomes visitors from the illustrated bench scene with a brief gesture. Start the walk takes visitors to the first stop, moves keyboard focus there and honors reduced motion. The five stops use the guide’s first-person voice. Verified desktop and phone layouts, keyboard restart, manual progression, frontend build and prototype parity. Local preview only.
+
+## 2026-11-25 | Architect’s open sketchbook
+
+Replaced the repeated street backdrop in the homepage opening with facing notebook pages. The original graphic AIA BK guide introduces a new annotated bench study with a keyboard-operable close-up. Verified the spread on desktop and small phones, close-up toggle, start at the bench, reduced-motion behavior, frontend build and prototype parity. Local preview only.
+
+## 2026-12-01 | Closed sketchbook walk and WhatsApp contact
+
+Home starts with the illustrated field-book cover. Take the walk opens the animated street and the guide’s notes inside the book, beginning at the bench. Close book stops playback and returns focus to the cover. Restored the committee’s existing WhatsApp invitation on Contact. Rebuilt the frontend, verified prototype parity, restarted the local preview, and tested five stops, close-up, keyboard use, close/reopen, reduced motion, and the configured contact link at desktop and phone widths.
+
+## 2026-12-01 | Spiral-bound home journal
+
+The closed cloth cover and open walking pages share a metallic spiral and punched binding margin. The cover pivots on the wire and stop notes settle into view when motion is enabled. Checked the cover, all five stops, close-up, close/reopen, keyboard and reduced-motion behavior at desktop and phone widths. Frontend build and prototype parity passed; local preview only.
+
+## 2026-12-01 | Consistent journal scale
+
+The spiral cover and open walk now use the same responsive width and height. Longer notes scroll inside the journal. Verified identical cover and spread dimensions at 1280, 390 and 320 px, plus all five stops, close-up, closing and reopening, keyboard focus, reduced motion, build and prototype parity.
+
+## 2026-12-01 | Landscape journal cover
+
+Aligned the spiral journal to the homepage content width with square corners, a horizontal desktop cover and a compact phone layout. Verified identical closed and open dimensions at 1280, 820, 390 and 320 px, all five stops, close-up, keyboard controls, reduced motion, frontend build and prototype parity.
+
+## 2026-12-01 | Journal pages fit their contents
+
+The cover and walking leaves share a responsive footprint sized to the longest stop. The complete street scales with the paper, and stop buttons wrap on small screens. Removed interior scrolling and automatic horizontal panning. Verified matching cover and spread dimensions, no internal overflow, and navigation controls within the page at desktop, tablet, and two phone widths. Frontend build and prototype parity passed.
+
+## 2026-12-01 | Midwood poster cover
+
+The local spiral journal uses the campaign’s cream, black and red palette, existing B// mark and assembly illustration. Restarted the local preview and verified the cover, matching open dimensions and five stops across desktop and phone widths. Build and prototype parity passed.
+
+## 2026-12-01 | Page turns and Sessions back cover
+
+Manual selections, previous and next controls, and timed playback now turn the journal leaves at the spiral. The fifth stop leads to a B// back cover with a direct Sessions link, a return to the last stop, and a front-cover control. Verified flip direction, timed ending, focus, reduced motion, matching dimensions, and navigation to Sessions at desktop and phone widths. Build and prototype parity passed. Local preview only.
+
+## 2026-12-01 | Split journal page turns
+
+Between walk stops, only the lower notes and sketch turn. Both covers still turn across the entire journal. Verified forward and reverse turns, the bounds of the moving lower page, reduced motion, autoplay through the back cover, and the Sessions link in the local preview. Frontend build and prototype parity passed.
+
+## 2026-12-01 | Seven-second poster rotation
+
+Each of the six posters now displays for seven seconds in the local board preview. Verified the timing of all six, wraparound and pause. Frontend build and prototype parity passed.
+
+## 2026-12-01 | Folder tabs and Cortelyou gathering
+
+The masthead uses four equal-width overlapping folder tabs with curved shoulders and a red index mark on the active tab. Assembly 001 now lists December 15, 6:00–7:45 pm ET at Cortelyou Brooklyn Public Library, with the street address linked to Google Maps. Updated the board, folder, offline reference session, and two digital poster editions. Verified the navigation, address links, and board rendering at 320, 390, 760 and 1280 px. The frontend build and prototype parity passed.
+
+Migration 0004 is ready. Applying it to the existing local PostgreSQL database was blocked by a missing relation file (SQLSTATE 58P01). The transaction rolled back. The local database-backed session still has the previous details; the public preview board and folder show the updated details.
+
+The displayed address now links directly to the Brooklyn Public Library – Cortelyou Branch place pin. Verified the place identifier on the live board and both digital poster editions. Rebuilt the frontend and checked prototype parity.
+
+## 2026-12-01 | Editorial folder navigation
+
+Main navigation shares the editorial folder styles, with equal-width cream tabs, a red selected tab and a continuous red baseline. Verified the active state and navigation at 320, 390, 760 and 1280 px. Frontend build and parity checks passed.
+
+## 2026-12-01 | Committee tab spacing
+
+The navigation sizes its four equal tabs from the longest label and wraps to two columns on small screens. Checked the Committee label’s left and right clearances at nine viewport widths from 320 to 1440 px. Build and parity checks passed.
+
+## 2026-12-01 | Quieter right-aligned navigation
+
+The compact desktop links align with the right edge of the header. The current page has a cream folder shape and red underline. Checked alignment, equal tab widths, balanced Committee padding, and route changes at nine widths. Frontend build and parity passed.
+
+## 2026-12-02 | Moving street sky
+
+The illustrated clouds drift in a seamless loop behind the buildings. Birds continue flying during manual stop selection and while the walk is paused. Verified movement on desktop and mobile, stillness with reduced motion, and a passing frontend build and parity check.
+
+## 2026-12-02 | Seven seconds per walk stop
+
+After opening the journal, the guide advances every seven seconds. Selecting a stop resets the interval during playback and respects an explicit pause. Verified pause, resume, manual selection, reduced motion and the final back cover. Frontend build and parity checks passed.
+
+## 2026-12-02 | Street elevation proportions
+
+Redrew the conceptual walk-up, shopfront and meeting room at a consistent figure scale, with aligned window bays, stoop and landing, stair flights and handrails. Refined the fire escape, tank supports, curb profile, furniture and guide height. Adjusted affected pins and detail crops. Inspected the rendered elevation and verified all five stops on desktop and mobile, seven-second playback, pause, reduced motion, and frontend build/parity.
+
+## 2026-12-03 | Stroller at the crossing
+
+Grounded both stroller tires on the roadway, drew the neighbor pushing it down the ramp, and aligned the drain with the street surface. Checked the updated crossing close-up in the local journal. Frontend build and prototype parity passed.
+
+## 2026-12-03 | Visitor updates published on Vercel
+
+Published the frontend to urbanism-opal.vercel.app (deployment dpl_9PQc1H3nUVoZFDNLV5BBHZHCyJ9h). The mobile menu sits on the right, shared storage consent has Accept and Decline with a footer preference control, and the wider footer links to AIA Brooklyn and AIA National. Added directional section motion, an hourglass during the back cover turn, visit history for reading positions and selections, and the shorter View field notes link. Desktop and mobile browser checks, reduced motion, field-note and session navigation with isolated fixture data, frontend build and prototype parity passed. Verified the live navigation, consent, footer, field notes link and latest elevation directly on the production alias. Deployment scope was Vercel frontend only.
+
+## 2026-12-03 | Navigation, discovery and loading states
+
+Added spec 005: Back button, a menu in the sticky header at every width with Contact, Home spacing, section-by-section scrolling, robots.txt and a 17-page sitemap with plain paths, media skeletons, shared Lucide icons and borough.svg as the website icon. Removed the old horizontal tab styles. Workspace frame links replace their history entry, which removes a Back press that did nothing. The privacy test now loads `prototype/storage-preferences.js`, where the consent code moved.
+
+Verified in Edge at 320, 390, 768, 1366 and 1920 px: menu on every page, Back, Forward and reload with scroll positions, every sitemap path, wheel, Page Down and touch scrolling in both directions, reduced motion, slow and failed pictures. Frontend build, parity, privacy test, Go build, vet and tests passed. No video exists on the site yet; the video skeleton was tested with a temporary element.
+
+The local preview database still returns an internal error (see 2026-12-01), so the local board shows Connection lost. This commit includes the Midwood work from November 20 onward, which had not been committed. Pushed to afreenanjumkhan/urbanismcommunity; a push does not show that production has been deployed.

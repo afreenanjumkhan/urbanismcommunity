@@ -20,11 +20,11 @@ SQL, and domain interfaces connect the layers. PostgreSQL migrations run at star
 
 ## Frontend
 
-- `prototype/index.html` is the canonical UI. Readable changes live in
-  `prototype/enhancements.css` and `enhancements.js`.
+- Open `prototype/index.html` for the static Midwood guide. For the full record workspace run `npm run dev` from `frontend` and open the local URL. Leave `VITE_API_URL` unset for an isolated review.
+- The public guide uses `prototype/midwood.css` and `midwood.js`. The original session and archive workspace is retained in `prototype/session-workspace.html` with `enhancements.css` and `enhancements.js`. The two interfaces share session codes and the Records navigation.
 - Run `node frontend/scripts/sync-prototype.mjs` to update the prototype and
   regenerate `frontend/public/legacy/app.css` and `app.js`. Never edit those outputs directly.
-- `frontend/src/main.ts` connects the UI to the API and displays initial loading/failure feedback.
+- `frontend/src/session-workspace.ts` boots the record sync adapter when someone opens a session, the record cabinet or the archives.
 - `privacy.ts` gates optional persistence before the UI starts. Without consent,
   notes, bookmarks and anonymous identifiers stay in memory for the current visit.
   Saving media requires local-storage consent.

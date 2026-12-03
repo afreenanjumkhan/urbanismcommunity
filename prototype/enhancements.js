@@ -1,5 +1,105 @@
 /* Readable source for the canonical prototype enhancement layer. */
 (() => {
+ const embedded=window.parent!==window && new URLSearchParams(location.search).has('cabinet');
+ if(embedded) document.documentElement.classList.add('record-frame');
+ function notifyCabinet(){
+  if(!embedded) return;
+  window.parent.postMessage({type:'borough-record-route',route:location.hash.slice(1)},location.protocol==='file:'?'*':location.origin);
+ }
+ if(embedded) window.addEventListener('hashchange',notifyCabinet);
+ // The page around this frame records each move, so the frame adds no history entry of its own.
+ if(embedded) document.addEventListener('click',event=>{
+  const link=event.target.closest?.('a[href^="#/"]');
+  if(!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target==='_blank')return;
+  event.preventDefault();
+  if(link.hash!==location.hash)location.replace(link.hash);
+ });
+ let pendingObservation=null;
+ let openingActivity=null;
+ function focusOpeningActivity(){
+  if(!openingActivity || location.hash!=='#/session/FN4A2F37D')return;
+  if(openingActivity==='discussion'){
+   const conversation=document.querySelector('.session-tabs button');
+   if(conversation?.getAttribute('aria-pressed')==='false'){conversation.click();return;}
+  }
+  const target=document.querySelector(openingActivity==='poll'?'.sidebar-prompt':'.conversation-main');
+  if(!target)return;
+  if(openingActivity==='poll'){
+   const question=target.querySelector('h3');
+   if(!question)return;
+   question.id='session-poll-question';
+   target.setAttribute('role','region');
+   target.setAttribute('aria-labelledby',question.id);
+   target.classList.add('opened-session-poll');
+  }
+  openingActivity=null;
+  target.tabIndex=-1;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+ }
+ let readySession='';
+ if(embedded){
+  window.addEventListener('message',event=>{
+   if(event.source!==window.parent || event.origin!==location.origin) return;
+   if(event.data?.type==='borough-opening-activity' && ['poll','discussion'].includes(event.data.activity)){
+    openingActivity=event.data.activity;
+    focusOpeningActivity();
+    return;
+   }
+   if(event.data?.type!=='borough-compose' || typeof event.data.text!=='string') return;
+   pendingObservation=event.data.text.slice(0,3000);
+   openObservation();
+  });
+  window.parent.postMessage({type:'borough-cabinet-ready'},location.protocol==='file:'?'*':location.origin);
+ }
+ function openObservation(){
+  if(!pendingObservation || location.hash!=='#/session/FN4A2F37D') return;
+  if(!document.querySelector('.detail-code')?.textContent.includes('FN4A2F37D')) return;
+  const input=document.querySelector('dialog[open] textarea[name="text"]');
+  if(input){
+   input.value=pendingObservation;pendingObservation=null;input.focus();
+   window.parent.postMessage({type:'borough-draft-opened'},location.protocol==='file:'?'*':location.origin);return;
+  }
+  if(!document.querySelector('dialog[open]')) document.querySelector('.session-detail-actions button.red')?.click();
+ }
+ function committeeFiles(code){
+  const base=location.protocol==='file:'?'../frontend/public/media/midwood/':'/media/midwood/';
+  if(code==='FN4A2F37D')return [['Event poster',base+'event-poster.svg'],['Neighborhood atlas · PDF',base+'neighborhood-atlas.pdf'],['Public-space atlas · PDF',base+'public-space-atlas.pdf']];
+  return [];
+ }
+ window.fnRecordSources=code=>{
+  const files=committeeFiles(code);
+  return files.length?'\n\n## Committee source materials\n\n'+files.map(([label,url])=>'- ['+label+']('+new URL(url,document.baseURI).href+')').join('\n'):'';
+ };
+ function addSourceMaterials(){
+  const path=location.hash.slice(1);
+  const target=document.querySelector('.session-materials .material-library-heading');
+  const existing=document.getElementById('committee-originals');
+  if(!target || path!=='/records/FN4A2F37D'){existing?.remove();return}
+  if(existing?.dataset.path===path) return;
+  existing?.remove();
+  const section=node('section',null,'committee-originals');section.id='committee-originals';section.dataset.path=path;
+  const shelf=node('div',null,'record-material-shelf');
+  const previews={'event-poster.svg':'event-poster.svg','neighborhood-atlas.pdf':'neighborhood-map.webp','public-space-atlas.pdf':'public-space-map.webp'};
+  for(const [label,url] of committeeFiles(path.split('/').pop())){
+   const file=url.split('/').pop();
+   const a=anchor('',url);a.target='_blank';a.rel='noopener';
+   const img=node('img');img.src=url.slice(0,url.lastIndexOf('/')+1)+previews[file];img.alt='';img.loading='lazy';
+   a.append(img,node('small',file.endsWith('.pdf')?'Atlas / PDF':'Poster / Image'),node('strong',label.split(' · ')[0]));
+   shelf.append(a);
+  }
+  section.append(shelf);
+  const archive=node('details',null,'committee-archive');
+  archive.append(node('summary','Historical sources from the study'));
+  for(const [name,url] of [
+   ['2018 · Hillel Place plaza opening · NYC DOT','https://nycdotprojects.info/project-updates/hillel-pl-plaza-open'],
+   ['2020 · Newkirk Plaza reporting · NYCity News Service','https://www.nycitynewsservice.com/2020/02/14/newkirk-plaza-is-tired-of-limbo/']
+  ]){
+   const a=anchor(name,url);a.target='_blank';a.rel='noopener';archive.append(a);
+  }
+  section.append(archive);
+  target.after(section);
+ }
  const bridge=()=>window.fieldNotes;
  function node(tag,text,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n}
  function button(text,action,cls){const b=node('button',text,cls);b.type='button';b.addEventListener('click',action);return b}
@@ -7,7 +107,7 @@
  function status(d,text){let p=d.querySelector('[role=alert]');if(!p){p=node('p');p.setAttribute('role','alert');d.append(p)}p.textContent=text}
  function field(form,label,type,name){const l=node('label',label),i=node('input');i.type=type;i.name=name;i.required=true;i.autocomplete=name==='email'?'email':name==='password'?'current-password':'off';l.append(i);form.append(l);return i}
  function privacy(){const d=panel('Privacy & storage');d.append(node('p','Public journal entries and session contributions are shared records. Please do not submit sensitive personal information. Board sign-in uses your email and a salted password hash; access tokens stay in memory and expire after one hour.'),node('p','Necessary storage remembers your privacy choice. Optional storage remembers your notes, bookmarks, anonymous voting identifier, and uploaded media on this device. Without it, activity stays in memory for this visit. We do not add advertising or analytics trackers.'),node('p','Accepting storage does not make public contributions private. Withdrawing storage permission removes this site’s saved local activity and media; it does not delete contributions already submitted to the shared record.'),node('p','For privacy, access, correction, or accessibility requests, contact urbanism@aiabrooklyn.org. Hosting providers may process operational logs. The committee must review retention and applicable legal obligations.'),button('Change storage choice',()=>{d.close();consent(true)}));}
- function consent(force=false){if(!bridge()?.privacy)return;if(!force&&bridge().privacy.choice())return;document.querySelector('.fn-consent')?.remove();const d=node('section',null,'fn-panel fn-consent');d.setAttribute('aria-label','Storage preferences');d.append(node('h2','Your notes. Your choice.'),node('p','May we remember your notes, bookmarks and uploaded media on this device? Necessary storage keeps your choice. No advertising or analytics cookies.'));const actions=node('div',null,'fn-actions');for(const [text,on] of [['Necessary only',false],['Allow local storage',true]])actions.append(button(text,async()=>{await bridge().privacy.set(on);d.remove()},on?'primary':''));actions.append(button('Privacy details',privacy));d.append(actions);document.body.append(d)}
+ function consent(force=false){if(embedded){if(force)window.parent.postMessage({type:'borough-cookie-settings'},location.origin);return;}if(!bridge()?.privacy)return;if(!force&&bridge().privacy.choice())return;document.querySelector('.fn-consent')?.remove();const d=node('section',null,'fn-panel fn-consent');d.setAttribute('aria-label','Storage preferences');d.append(node('h2','Your notes. Your choice.'),node('p','May we remember your notes, bookmarks and uploaded media on this device? Necessary storage keeps your choice. No advertising or analytics cookies.'));const actions=node('div',null,'fn-actions');for(const [text,on] of [['Decline',false],['Accept',true]])actions.append(button(text,async()=>{await bridge().privacy.set(on);d.remove()},on?'primary':''));actions.append(button('Privacy details',privacy));d.append(actions);document.body.append(d)}
  async function account(){const d=panel('Board access');if(!bridge()?.auth){d.append(node('p','Board access is available on the connected website.'));return}
  try{const user=await bridge().auth.me();if(user){d.append(node('p',`${user.email} · ${user.role==='super_admin'?'Super admin':'Board member'}`),button('Sign out',()=>{bridge().auth.logout();d.close()}));if(user.role==='super_admin')await members(d);return}}catch{}
  d.append(node('p','Sign in to create sessions. Public reading and conversations remain open.'));
@@ -80,8 +180,52 @@
  function SERIES_SECTION(){const wrap=node('section',null,'fn-home-folders-wrap'),h=node('h2','Open a folder.'),list=node('div',null,'fn-home-folders');h.id='fn-folders-title';wrap.setAttribute('aria-labelledby',h.id);
   SERIES.forEach(([href,title,text],i)=>{const a=anchor(null,`#${href}`,'fn-folder'),arrow=node('span','↗','fn-folder-arrow');arrow.setAttribute('aria-hidden','true');a.style.setProperty('--tab',`var(--red-${i+2})`);a.append(node('span',String(i+2).padStart(2,'0'),'fn-folder-no'),node('h3',title),node('p',text),arrow);list.append(a)});
   wrap.append(eyebrow('THE SERIES'),h,list);return wrap}
+ // Remember the reading position and non-submitting controls inside the session workspace.
+ const readingViews=new Map(), groups=['.session-tabs','.mini-filters','.record-filters'];
+ let readingRoute=location.hash, pendingReading;
+ function rememberReading(){
+  if(readingRoute!==location.hash || pendingReading)return;
+  const indices=groups.map(selector=>{
+   const buttons=[...document.querySelectorAll(selector+' button')];
+   return buttons.findIndex(button=>button.getAttribute('aria-pressed')==='true');
+  });
+  readingViews.set(readingRoute,{y:window.scrollY,indices});
+ }
+ document.addEventListener('click',event=>{
+  if(event.target.closest('a[href]'))rememberReading();
+  else if(event.target.closest('.session-tabs,.mini-filters,.record-filters'))requestAnimationFrame(rememberReading);
+ },true);
+ window.addEventListener('scroll',rememberReading,{passive:true});
+ window.addEventListener('hashchange',()=>{
+  readingRoute=location.hash;
+  pendingReading=readingViews.get(readingRoute);
+  requestAnimationFrame(restoreReading);
+ });
+ function restoreReading(){
+  if(!pendingReading)return;
+  for(const [i,selector] of groups.entries()){
+   const index=pendingReading.indices[i];
+   if(index<0)continue;
+   const button=document.querySelectorAll(selector+' button')[index];
+   if(!button)return;
+   if(button.getAttribute('aria-pressed')!=='true'){button.click();return;}
+  }
+  const y=pendingReading.y;
+  pendingReading=null;
+  window.scrollTo({top:y,behavior:'instant'});
+ }
+
  const observed=new WeakMap();let menu;
  function enhance(){
+  restoreReading();
+  addSourceMaterials();
+  const activeCode=document.querySelector('.detail-code')?.textContent || '';
+  if(embedded && activeCode!==readySession){
+   readySession=activeCode;
+   if(activeCode) window.parent.postMessage({type:'borough-cabinet-ready'},location.protocol==='file:'?'*':location.origin);
+  }
+  focusOpeningActivity();
+  openObservation();
   const home=document.getElementById('fn-home');if(home&&!home.dataset.ready)renderHome(home);
   const nav=document.querySelector('.main-nav');if(nav&&!document.querySelector('.fn-menu')){nav.id='fn-navigation';menu=button('☰ Menu',()=>{const open=nav.classList.toggle('fn-open');menu.setAttribute('aria-expanded',String(open));if(open)nav.querySelector('a')?.focus()},'fn-menu');menu.setAttribute('aria-controls',nav.id);menu.setAttribute('aria-expanded','false');nav.before(menu);nav.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()})}
   document.querySelectorAll('img').forEach(img=>{if(observed.get(img)===img.src)return;observed.set(img,img.src);img.classList.remove('fn-failed');const done=()=>{img.classList.remove('fn-loading');img.removeAttribute('aria-busy');if(!img.naturalWidth){img.classList.add('fn-failed');img.alt=`Image unavailable. ${img.alt.replace(/^Image unavailable\. /,'')}`}};if(img.complete){done();return}img.classList.add('fn-loading');img.setAttribute('aria-busy','true');img.addEventListener('load',done,{once:true});img.addEventListener('error',done,{once:true});img.decoding='async'});
@@ -89,6 +233,6 @@
  }
  function closeMenu(){document.querySelector('.main-nav')?.classList.remove('fn-open');menu?.setAttribute('aria-expanded','false')}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu?.getAttribute('aria-expanded')==='true'){closeMenu();menu.focus()}});
- window.addEventListener('hashchange',()=>{closeMenu();setTimeout(()=>document.getElementById('main')?.focus(),0)});
+ window.addEventListener('hashchange',()=>{closeMenu();setTimeout(()=>document.getElementById('main')?.focus({preventScroll:true}),0)});
  new MutationObserver(enhance).observe(document.getElementById('root'),{childList:true,subtree:true});enhance();
 })();
