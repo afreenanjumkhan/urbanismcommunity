@@ -378,3 +378,7 @@ The local preview database still returns an internal error (see 2026-12-01), so 
 ## 2026-12-03 | Repository and commit credit
 
 The owner confirmed afreenanjumkhan/urbanismcommunity as the only push target, with Afreen Anjum Khan as the sole author. Added this to CLAUDE.md. It replaces earlier notes that name starman011/urbanism. GitHub lists one contributor. Documentation only; build checks were not rerun.
+
+## 2026-12-03 | Spec 005 live in production
+
+Deployed commit a4d74e4 from a clean clone to the Vercel project urbanism (dpl_j3L1sYJxxakbG31B3Pc2LJJLKQLP) and promoted it to aiabrooklynurbanism.com with the owner's approval. Tested the live domain: menu, Back, history, all sitemap paths, section scrolling, skeletons, icon files and the Live board connection. Previous deployment for rollback: dpl_9PQc1H3nUVoZFDNLV5BBHZHCyJ9h. Pushes to GitHub have not started Vercel deployments; deploy with the Vercel CLI until the project is connected to this repository.
