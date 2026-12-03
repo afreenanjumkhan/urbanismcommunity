@@ -374,3 +374,7 @@ Added spec 005: Back button, a menu in the sticky header at every width with Con
 Verified in Edge at 320, 390, 768, 1366 and 1920 px: menu on every page, Back, Forward and reload with scroll positions, every sitemap path, wheel, Page Down and touch scrolling in both directions, reduced motion, slow and failed pictures. Frontend build, parity, privacy test, Go build, vet and tests passed. No video exists on the site yet; the video skeleton was tested with a temporary element.
 
 The local preview database still returns an internal error (see 2026-12-01), so the local board shows Connection lost. This commit includes the Midwood work from November 20 onward, which had not been committed. Pushed to afreenanjumkhan/urbanismcommunity; a push does not show that production has been deployed.
+
+## 2026-12-03 | Repository and commit credit
+
+The owner confirmed afreenanjumkhan/urbanismcommunity as the only push target, with Afreen Anjum Khan as the sole author. Added this to CLAUDE.md. It replaces earlier notes that name starman011/urbanism. GitHub lists one contributor. Documentation only; build checks were not rerun.

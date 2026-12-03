@@ -17,6 +17,7 @@ Production target: https://aiabrooklynurbanism.com
 5. Log a checkpoint in `handoff.md` at the end of every session.
 6. Single-user workflow: commit and push directly to `main`; use separate branches or PRs only when the owner explicitly requests them.
 7. Session creation requires board authorization. See spec 002 and README for JWT setup, super-admin activation, storage consent, and the Google sign-in backlog.
+8. Push only to https://github.com/afreenanjumkhan/urbanismcommunity.git. Commit as Afreen Anjum Khan <348994020+afreenanjumkhan@users.noreply.github.com>. Never add AI co-author or "generated with" lines.
 
 ## Layout
 ```
