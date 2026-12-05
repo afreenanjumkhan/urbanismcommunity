@@ -106,7 +106,7 @@ func (d *DB) Seed(ctx context.Context) error {
 		}
 	}
 	for _, e := range seed.Entries {
-		if _, err := tx.Exec(ctx, insertEntry, e.ID, e.SessionID, string(e.Type), e.Name, e.Hood, e.Text, js(e.Tags), e.Location, e.Art, e.Created); err != nil {
+		if _, err := tx.Exec(ctx, insertEntry, e.ID, e.SessionID, string(e.Type), e.Name, e.Hood, e.Text, js(e.Tags), e.Location, e.Art, e.Created, "", 0); err != nil {
 			return err
 		}
 	}
@@ -121,13 +121,14 @@ func (d *DB) Seed(ctx context.Context) error {
 
 func (d *DB) Repositories() domain.Repositories {
 	return domain.Repositories{
-		Sessions:  &sessionRepo{d.pool},
-		Entries:   &entryRepo{d.pool},
-		Replies:   &replyRepo{d.pool},
-		Materials: &materialRepo{d.pool},
-		Votes:     &voteRepo{d.pool},
-		Reactions: &reactionRepo{d.pool},
-		Journal:   &journalRepo{d.pool},
+		Sessions:   &sessionRepo{d.pool},
+		Entries:    &entryRepo{d.pool},
+		Replies:    &replyRepo{d.pool},
+		Materials:  &materialRepo{d.pool},
+		Votes:      &voteRepo{d.pool},
+		Reactions:  &reactionRepo{d.pool},
+		Journal:    &journalRepo{d.pool},
+		Recordings: &recordingRepo{d.pool},
 	}
 }
 

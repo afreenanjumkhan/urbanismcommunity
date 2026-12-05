@@ -24,15 +24,16 @@ const (
 
 // Services bundles every use-case group for the controller layer.
 type Services struct {
-	Sessions  *SessionService
-	Entries   *EntryService
-	Replies   *ReplyService
-	Materials *MaterialService
-	Votes     *VoteService
-	Reactions *ReactionService
-	Journal   *JournalService
-	State     *StateService
-	Export    *ExportService
+	Sessions   *SessionService
+	Entries    *EntryService
+	Replies    *ReplyService
+	Materials  *MaterialService
+	Votes      *VoteService
+	Reactions  *ReactionService
+	Journal    *JournalService
+	Recordings *RecordingService
+	State      *StateService
+	Export     *ExportService
 }
 
 func New(r domain.Repositories, now func() time.Time) *Services {
@@ -40,13 +41,14 @@ func New(r domain.Repositories, now func() time.Time) *Services {
 		now = time.Now
 	}
 	s := &Services{
-		Sessions:  &SessionService{repo: r.Sessions, now: now},
-		Entries:   &EntryService{repo: r.Entries, sessions: r.Sessions, now: now},
-		Replies:   &ReplyService{repo: r.Replies, entries: r.Entries, now: now},
-		Materials: &MaterialService{repo: r.Materials, now: now},
-		Votes:     &VoteService{repo: r.Votes, sessions: r.Sessions},
-		Reactions: &ReactionService{repo: r.Reactions, entries: r.Entries},
-		Journal:   &JournalService{repo: r.Journal},
+		Sessions:   &SessionService{repo: r.Sessions, now: now},
+		Entries:    &EntryService{repo: r.Entries, sessions: r.Sessions, recordings: r.Recordings, now: now},
+		Recordings: &RecordingService{repo: r.Recordings, now: now},
+		Replies:    &ReplyService{repo: r.Replies, entries: r.Entries, now: now},
+		Materials:  &MaterialService{repo: r.Materials, now: now},
+		Votes:      &VoteService{repo: r.Votes, sessions: r.Sessions},
+		Reactions:  &ReactionService{repo: r.Reactions, entries: r.Entries},
+		Journal:    &JournalService{repo: r.Journal},
 	}
 	s.State = &StateService{r: r}
 	s.Export = &ExportService{r: r, now: now}
@@ -172,9 +174,10 @@ func (s *SessionService) Create(ctx context.Context, in domain.Session) (*domain
 // ---- Entries ----
 
 type EntryService struct {
-	repo     domain.EntryRepository
-	sessions domain.SessionRepository
-	now      func() time.Time
+	repo       domain.EntryRepository
+	sessions   domain.SessionRepository
+	recordings domain.RecordingRepository
+	now        func() time.Time
 }
 
 func (s *EntryService) List(ctx context.Context, sessionID string) ([]domain.Entry, error) {
@@ -182,6 +185,7 @@ func (s *EntryService) List(ctx context.Context, sessionID string) ([]domain.Ent
 }
 
 func (s *EntryService) Create(ctx context.Context, in domain.Entry) (*domain.Entry, error) {
+	in.Likes = 0 // counted by the server, never taken from the client
 	in.Text = clean(in.Text, maxText)
 	if in.Text == "" {
 		return nil, domain.Invalid("text is required")
@@ -204,6 +208,14 @@ func (s *EntryService) Create(ctx context.Context, in domain.Entry) (*domain.Ent
 	in.Location = clean(in.Location, maxTitle)
 	in.Art = clean(in.Art, 32)
 	in.Tags = cleanList(in.Tags, maxTags, 40)
+	// A recording is attached only to voice notes and only if it was uploaded. Older clients send
+	// their local media key here; dropping unknown ids keeps those notes instead of rejecting them.
+	if in.Type != domain.EntryVoice || in.Duration < 0 || in.Duration > 600 {
+		in.Duration = 0
+	}
+	if in.MediaID != "" && (in.Type != domain.EntryVoice || s.recordings == nil || !s.recordingExists(ctx, in.MediaID)) {
+		in.MediaID = ""
+	}
 	if in.ID == "" {
 		in.ID = newID("e")
 	}
@@ -214,6 +226,60 @@ func (s *EntryService) Create(ctx context.Context, in domain.Entry) (*domain.Ent
 		return nil, err
 	}
 	return &in, nil
+}
+
+func (s *EntryService) recordingExists(ctx context.Context, id string) bool {
+	_, err := s.recordings.Get(ctx, id)
+	return err == nil
+}
+
+// ---- Recordings ----
+
+const (
+	// MaxRecordingBytes fits three minutes of compressed speech with room to spare.
+	MaxRecordingBytes   = 8 << 20
+	maxRecordingsPerDay = 12
+)
+
+// Recording formats browsers produce with MediaRecorder, plus common uploads.
+var recordingTypes = map[string]bool{"audio/webm": true, "audio/ogg": true, "audio/mp4": true, "audio/mpeg": true, "audio/aac": true, "audio/x-m4a": true, "audio/wav": true}
+
+type RecordingService struct {
+	repo domain.RecordingRepository
+	now  func() time.Time
+}
+
+// Create stores a voice-note recording from one device and returns its id.
+func (s *RecordingService) Create(ctx context.Context, clientID, mimeType string, data []byte) (*domain.Recording, error) {
+	if clientID == "" {
+		return nil, domain.Invalid("client id is required")
+	}
+	base := strings.ToLower(strings.TrimSpace(strings.SplitN(mimeType, ";", 2)[0]))
+	if !recordingTypes[base] {
+		return nil, domain.Invalid("recording must be an audio file")
+	}
+	if len(data) == 0 {
+		return nil, domain.Invalid("recording is empty")
+	}
+	if len(data) > MaxRecordingBytes {
+		return nil, domain.Invalid("recording is too large")
+	}
+	n, err := s.repo.CountSince(ctx, clientID, s.now().Add(-24*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	if n >= maxRecordingsPerDay {
+		return nil, domain.Invalid("too many recordings from this device today")
+	}
+	rec := &domain.Recording{ID: newID("r"), ClientID: clientID, MimeType: base, Size: len(data), Data: data}
+	if err := s.repo.Create(ctx, rec); err != nil {
+		return nil, err
+	}
+	return rec, nil
+}
+
+func (s *RecordingService) Get(ctx context.Context, id string) (*domain.Recording, error) {
+	return s.repo.Get(ctx, id)
 }
 
 // ---- Replies ----

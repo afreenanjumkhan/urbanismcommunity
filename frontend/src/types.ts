@@ -8,6 +8,10 @@ export interface Session {
 export interface Entry {
   id: string; sessionId: string; type: "text" | "voice" | "photo"; name: string; hood: string;
   text: string; tags: string[]; created: string; location?: string; art?: string;
+  /** Stored recording for a voice note (server id), or a local media key on older clients. */
+  mediaId?: string;
+  /** Devices that appreciated this entry, counted by the server. */
+  likes?: number;
 }
 export interface Reply { id: string; entryId: string; name: string; text: string; created: string }
 export interface Material {

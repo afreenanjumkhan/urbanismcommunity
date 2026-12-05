@@ -101,24 +101,34 @@
         <div class="projector-tools"><a class="projector-home" href="#/home">Home</a><button type="button" id="projector-play">Pause</button><button type="button" id="projector-full">Full screen</button><a class="wall-mode projector-exit" href="#/sessions/FN4A2F37D">Exit</a></div></header>
       <div class="projector-stage">
         <p class="projector-question">Where do you pause, cross or meet a neighbor <em>in Midwood?</em></p>
-        <figure class="projector-map"><div id="projector-map"></div>
-          <figcaption><span id="map-caption"></span><span class="map-key">${Object.entries(topics).map(([t,c])=>'<i style="--pin:'+c+'">'+t+'</i>').join('')}<i style="--pin:#a32028">Journal place</i></span></figcaption></figure>
+        <div class="projector-side" data-show="map">
+          <div class="side-switch" aria-label="Show on screen"><button type="button" data-side="map" aria-pressed="true">Live map</button><button type="button" data-side="poll" aria-pressed="false">Room poll</button></div>
+          <div class="side-frame">
+            <figure class="projector-map side-map"><div id="projector-map"></div></figure>
+            <section class="projector-poll side-poll" aria-labelledby="poll-title"><div class="poll-card"><h2 id="poll-title">Which voices does the room back?</h2><ol id="poll-bars"></ol></div></section>
+          </div>
+          <div class="side-caption">
+            <p class="side-map"><span id="map-caption"></span><span class="map-key">${Object.entries(topics).map(([t,c])=>'<i style="--pin:'+c+'">'+t+'</i>').join('')}<i style="--pin:#a32028">Journal place</i></span></p>
+            <p class="side-poll"><span id="poll-total"></span><span class="poll-how">Scan, open Room poll and <b>Back</b> the voices you agree with</span></p>
+          </div>
+        </div>
       </div>
       <div class="projector-foot">
         <section class="projector-voices" aria-labelledby="voices-title"><h2 id="voices-title" class="visually-hidden">Voices from the room</h2>
           <div class="voice-window"><ol class="voice-row" id="voice-row"></ol></div><div class="voice-progress" aria-hidden="true"><i id="voice-bar"></i><span id="voice-position"></span></div></section>
         <aside class="projector-join" aria-label="Add your voice"><img src="${media}join-qr.svg" width="240" height="240" alt="QR code that opens ${joinAddress}">
-          <div><strong>Add your voice</strong><span>Scan to join the assembly</span><small>${joinAddress}</small></div></aside>
+          <div><strong>Add your voice</strong><span>Scan to join, speak or back a voice</span><small>${joinAddress}</small></div></aside>
       </div>
     </div>`;
   }
   // Every contribution to the Midwood session, newest first: map pins and discussion comments.
   const voices=new Map(), shownVoices=new Set();
   function addVoice(entry){
-    if(!entry?.id || voices.has(entry.id) || !String(entry.text||'').trim())return false;
+    if(voices.has(entry?.id)){voices.get(entry.id).likes=Number(entry.likes)||0;return false;}
+    if(!entry?.id || !String(entry.text||'').trim())return false;
     const pin=decodePin(entry,midwoodBounds);
     voices.set(entry.id,{id:entry.id,text:String(entry.text).trim(),name:entry.name||'A neighbor',created:entry.created||'',
-      kind:pin?'Field note':entry.type==='voice'?'Voice note':'Comment',place:pin?.name||'',category:pin?.category||'',point:pin?.point,sample:Boolean(entry.sample)});
+      kind:pin?'Field note':entry.type==='voice'?'Voice note':'Comment',place:pin?.name||'',category:pin?.category||'',point:pin?.point,sample:Boolean(entry.sample),likes:Number(entry.likes)||0,recorded:/^r_[0-9a-f]{16}$/.test(entry.mediaId||'')});
     return true;
   }
   // Three voices share the screen. Every eight seconds the row slides along by one.
@@ -129,8 +139,8 @@
   function voiceCard(v,fresh){
     const when=v.created?new Date(v.created).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'}):'';
     const meta=[v.kind,v.place].filter(Boolean).map(escape).join(' · ');
-    return '<li class="voice'+(fresh?' fresh':'')+'" style="--voice:'+(topics[v.category]||'var(--red)')+'"><div class="voice-meta"><i aria-hidden="true"></i>'+meta+(fresh?'<b>Just added</b>':'')+(v.sample?'<span>Sample</span>':'')+'</div>'+
-      '<p class="voice-text">“'+escape(v.text.length>170?v.text.slice(0,167)+'…':v.text)+'”</p><small>'+escape(v.name)+(when?' · '+when:'')+(v.category?' · '+escape(v.category):'')+'</small></li>';
+    return '<li class="voice'+(fresh?' fresh':'')+'" style="--voice:'+(topics[v.category]||'var(--red)')+'"><div class="voice-meta"><i aria-hidden="true"></i>'+meta+(fresh?'<b>Just added</b>':'')+(v.recorded?'<em class="voice-recorded">Recorded</em>':'')+(v.sample?'<span>Sample</span>':'')+'</div>'+
+      '<p class="voice-text">“'+escape(v.text.length>170?v.text.slice(0,167)+'…':v.text)+'”</p><small><span>'+escape(v.name)+(when?' · '+when:'')+(v.category?' · '+escape(v.category):'')+'</span>'+(v.likes?'<span class="voice-backed" aria-label="'+v.likes+' backing'+(v.likes===1?'':'s')+'">♥ '+v.likes+'</span>':'')+'</small></li>';
   }
   // The live map: journal places plus every located voice. Pins for the notes on screen light up.
   function paintProjectorMap(){
@@ -205,7 +215,7 @@
     const first=!feedOrder.length, fresh=first?undefined:list.find(v=>!shownVoices.has(v.id));
     const firstShown=feedOrder[feedAt]?.id;
     list.forEach(v=>shownVoices.add(v.id));
-    if(!list.length){feedOrder=[];stopClock();row.innerHTML='<li class="voice voice-first"><p class="voice-text">Be the first voice tonight.</p><small>Scan the code and choose Add your voice.</small></li>';row.style.setProperty('--shown','1');paintProjectorMap();return;}
+    if(!list.length){feedOrder=[];stopClock();row.innerHTML='<li class="voice voice-first"><p class="voice-text">Be the first voice tonight.</p><small>Scan the code and choose Add your voice.</small></li>';row.style.setProperty('--shown','1');paintProjectorMap();paintPoll();return;}
     feedOrder=list;
     // A new note goes straight to the front; otherwise the row carries on where it was.
     if(fresh){freshId=fresh.id;feedAt=list.indexOf(fresh);}
@@ -213,6 +223,49 @@
     paintVoices();
     if(fresh && !reducedTravel.matches)row.querySelector('.fresh')?.animate([{opacity:0,transform:'translateY(1.2rem) scale(.97)'},{opacity:1,transform:'none'}],{duration:700,easing:'cubic-bezier(.2,.8,.2,1)'});
     if(first || fresh)runClock();
+    paintPoll();
+  }
+  // The room poll: every voice is a choice, and each Appreciate on a phone is a vote for it.
+  // The five most backed voices show as bars that grow and change places as backing arrives.
+  function paintPoll(){
+    const host=main.querySelector('#poll-bars');
+    if(!host)return;
+    const list=[...voices.values()].sort((a,b)=>b.likes-a.likes||String(b.created).localeCompare(String(a.created))).slice(0,5);
+    const total=[...voices.values()].reduce((n,v)=>n+v.likes,0), top=Math.max(1,...list.map(v=>v.likes));
+    const before=new Map([...host.children].map(li=>[li.dataset.id,{top:li.getBoundingClientRect().top,likes:Number(li.dataset.likes)}]));
+    host.innerHTML=list.map((v,i)=>'<li data-id="'+escape(v.id)+'" data-likes="'+v.likes+'" style="--voice:'+(topics[v.category]||'var(--red)')+';--share:'+(v.likes/top)+'"><span class="poll-rank">'+(i+1)+'</span><span class="poll-text">“'+escape(v.text.length>170?v.text.slice(0,167)+'…':v.text)+'”</span><span class="poll-bar"><i></i></span><b>'+v.likes+'</b></li>').join('');
+    main.querySelector('#poll-total').textContent=!voices.size?'The poll starts with the first voice.':total?total+(total===1?' backing':' backings')+' from the room · '+voices.size+(voices.size===1?' voice':' voices'):'No backing yet. Be the first to tap Appreciate.';
+    // Whole sentences wrap; if five no longer fit the panel, show fewer rather than cut them.
+    const panel=main.querySelector('.poll-card');
+    while(host.children.length>2 && panel.scrollHeight>panel.clientHeight+1)host.lastElementChild.remove();
+    if(reducedTravel.matches)return;
+    // Slide rows from where they were, so a voice can be seen climbing.
+    host.querySelectorAll('li').forEach(li=>{
+      const was=before.get(li.dataset.id);
+      if(!was){li.animate([{opacity:0},{opacity:1}],{duration:500});return;}
+      const dy=was.top-li.getBoundingClientRect().top;
+      if(dy)li.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:700,easing:'cubic-bezier(.2,.8,.2,1)'});
+      if(Number(li.dataset.likes)>was.likes)li.querySelector('b').animate([{transform:'scale(1.6)',color:'var(--red)'},{transform:'none'}],{duration:800});
+    });
+  }
+  // Map and poll take turns on the right every twenty seconds; Pause holds the current one.
+  const sideTime=20000;
+  let sideTimer;
+  function showSide(which){
+    const side=main.querySelector('.projector-side');
+    if(!side)return;
+    side.dataset.show=which;
+    side.querySelectorAll('[data-side]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.side===which)));
+  }
+  function bindSides(){
+    clearInterval(sideTimer);
+    const side=main.querySelector('.projector-side');
+    side.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{showSide(b.dataset.side);bindSides();});
+    sideTimer=setInterval(()=>{
+      const now=main.querySelector('.projector-side');
+      if(!now){clearInterval(sideTimer);return;}
+      if(playing && !document.hidden)showSide(now.dataset.show==='map'?'poll':'map');
+    },sideTime);
   }
   let toolsTimer;
   function bindProjector(){
@@ -223,6 +276,7 @@
     full.onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});};
     document.onfullscreenchange=label;label();
     shownVoices.clear();feedOrder=[];feedAt=0;freshId='';stopClock();
+    bindSides();
   }
   function startSampleFeed(){
     // Local preview only: shows how notes will move on the screen. Nothing is saved or sent.
@@ -239,7 +293,12 @@
       ['Wider sidewalks on Avenue M would make room for strollers and shopping carts.','Avenue M · 40.6222, -73.9590','Access',47],
       ['We need more trash cans near the plaza after weekend markets.','Newkirk Plaza · 40.6351, -73.9628','Care & upkeep',4]
     ];
-    samples.forEach(([text,location,tag,ago],i)=>addVoice({id:'sample-'+i,type:'text',text,location,tags:tag?[tag]:[],name:'Sample neighbor',created:at(ago),sample:true}));
+    samples.forEach(([text,location,tag,ago],i)=>addVoice({id:'sample-'+i,type:'text',text,location,tags:tag?[tag]:[],name:'Sample neighbor',created:at(ago),sample:true,likes:[6,4,9,2,0,3,5,1][i]||0}));
+    setInterval(()=>{
+      if(!onWall() || !playing)return;
+      const pool=[...voices.values()].filter(v=>v.sample), pick=pool[Math.floor(Math.random()*pool.length)];
+      if(pick){pick.likes++;paintPoll();}
+    },2500);
     let next=0;
     const arrivals=['Shade on the benches by the station would make a big difference in July.','I meet my neighbors at the corner store on East 16th more than anywhere else.'];
     const timer=setInterval(()=>{

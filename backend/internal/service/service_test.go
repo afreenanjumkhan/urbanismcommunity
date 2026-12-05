@@ -93,6 +93,10 @@ func TestEntryCreate(t *testing.T) {
 	if len(long.Text) != maxText {
 		t.Fatalf("text not capped: %d", len(long.Text))
 	}
+	forged, _ := svc.Entries.Create(ctx, domain.Entry{SessionID: "s1", Text: "x", Likes: 99})
+	if forged.Likes != 0 {
+		t.Fatalf("client set likes: %d", forged.Likes)
+	}
 }
 
 func TestReplyCreate(t *testing.T) {
@@ -191,5 +195,42 @@ func TestExportSnapshot(t *testing.T) {
 	s := ex.Sessions[0]
 	if len(s.Tally) != 3 || s.Tally[2] != 2 || s.Tally[0] != 1 || s.TotalVotes != 3 || s.EntryCount != 1 {
 		t.Fatalf("bad tally %+v", s)
+	}
+}
+
+func TestRecordings(t *testing.T) {
+	ctx := context.Background()
+	_, svc := seeded()
+	_, err := svc.Recordings.Create(ctx, "", "audio/webm", []byte("x"))
+	wantValidation(t, err, "client id")
+	_, err = svc.Recordings.Create(ctx, "dev1", "text/html", []byte("<script>"))
+	wantValidation(t, err, "audio")
+	_, err = svc.Recordings.Create(ctx, "dev1", "audio/webm", nil)
+	wantValidation(t, err, "empty")
+	_, err = svc.Recordings.Create(ctx, "dev1", "audio/webm", make([]byte, MaxRecordingBytes+1))
+	wantValidation(t, err, "too large")
+	rec, err := svc.Recordings.Create(ctx, "dev1", "audio/webm;codecs=opus", []byte("OggS"))
+	if err != nil || rec.MimeType != "audio/webm" || !strings.HasPrefix(rec.ID, "r_") {
+		t.Fatalf("create: %v %+v", err, rec)
+	}
+	for i := 1; i < maxRecordingsPerDay; i++ {
+		if _, err := svc.Recordings.Create(ctx, "dev1", "audio/mp4", []byte("a")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = svc.Recordings.Create(ctx, "dev1", "audio/mp4", []byte("a"))
+	wantValidation(t, err, "too many")
+
+	voice, _ := svc.Entries.Create(ctx, domain.Entry{SessionID: "s1", Type: domain.EntryVoice, Text: "summary", MediaID: rec.ID, Duration: 42})
+	if voice.Duration != 42 {
+		t.Fatalf("duration lost: %d", voice.Duration)
+	}
+	if voice.MediaID != rec.ID {
+		t.Fatalf("voice note lost its recording: %+v", voice)
+	}
+	text, _ := svc.Entries.Create(ctx, domain.Entry{SessionID: "s1", Type: domain.EntryText, Text: "x", MediaID: rec.ID})
+	unknown, _ := svc.Entries.Create(ctx, domain.Entry{SessionID: "s1", Type: domain.EntryVoice, Text: "x", MediaID: "local-key"})
+	if text.MediaID != "" || unknown.MediaID != "" {
+		t.Fatalf("media kept where it should be dropped: %q %q", text.MediaID, unknown.MediaID)
 	}
 }

@@ -1677,12 +1677,35 @@ footer {
 .projector-stage { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:4vw; align-items:center; min-height:0; }
 .projector-question { margin:0; font:700 clamp(2rem,5vw,7rem)/1 var(--display); letter-spacing:-.04em; }
 .projector-question em { display:block; font-style:normal; color:var(--red); }
-.projector-map { margin:0; align-self:stretch; min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:1vh; }
-#projector-map { position:relative; min-height:0; container-type:size; }
+.projector-side { align-self:stretch; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:1.2vh; }
+.side-switch { display:flex; gap:.3rem; justify-self:start; padding:.2rem; border:1px solid #c9bba3; border-radius:99px; font:700 clamp(.72rem,.85vw,1.1rem)/1 var(--body); }
+.side-switch button { font:inherit; color:var(--muted); background:none; border:0; border-radius:99px; padding:.4em .9em; cursor:pointer; }
+.side-switch button[aria-pressed="true"] { color:#fffaf0; background:var(--ink); }
+/* Map and poll share one frame of the same size and one caption line, so switching only changes
+   what is inside the frame. */
+.side-frame { position:relative; min-height:0; container-type:size; }
+.side-frame > * { position:absolute; inset:0; margin:0; }
+.side-caption { display:grid; }
+.side-caption > p { grid-area:1 / 1; margin:0; display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem 1.2rem; font:650 clamp(.72rem,.9vw,1.15rem)/1.3 var(--body); color:var(--muted); }
+.side-map,.side-poll { transition:opacity .6s,visibility .6s; }
+.projector-side[data-show="map"] .side-poll,.projector-side[data-show="poll"] .side-map { opacity:0; visibility:hidden; }
+.poll-card { position:absolute; inset:0; margin:auto auto auto 0; box-sizing:border-box; width:min(100cqw,100cqh * 1500 / 1388); aspect-ratio:1500/1388; display:flex; flex-direction:column; gap:2.2cqh; padding:4cqh 4.5cqh; background:#fbf7ee; border:1px solid #9b937e; box-shadow:4px 5px 0 #ddd0b9; overflow:hidden; }
+.poll-card h2 { margin:0; font:750 clamp(1.1rem,5.2cqh,2.8rem)/1.08 var(--display); letter-spacing:-.02em; }
+.poll-how b { color:var(--red); }
+#poll-bars { margin:0; padding:0; list-style:none; display:grid; gap:2.8cqh; }
+#poll-bars li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:auto auto; column-gap:.8vw; row-gap:.6vh; align-items:center; }
+.poll-rank { grid-row:1 / 3; font:750 clamp(.9rem,4.4cqh,1.9rem)/1 var(--display); color:var(--voice); min-width:1.2em; }
+.poll-text { grid-column:2 / 4; font:600 clamp(.75rem,3.4cqh,1.5rem)/1.25 var(--display); }
+.poll-bar { height:clamp(.45rem,1.6cqh,1rem); background:#e6dccb; border-radius:99px; overflow:hidden; }
+.poll-bar i { display:block; height:100%; width:calc(var(--share) * 100%); min-width:.4rem; background:var(--voice); border-radius:inherit; transition:width .8s cubic-bezier(.2,.8,.2,1); }
+#poll-bars b { font:750 clamp(.8rem,3.8cqh,1.6rem)/1 var(--body); min-width:1.6em; text-align:right; }
+.voice small:has(.voice-backed) { display:flex; justify-content:space-between; align-items:baseline; gap:.8vw; }
+.voice small:has(.voice-backed) > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.voice-backed { flex:none; color:var(--red); font-weight:700; }
+#projector-map { position:absolute; inset:0; container-type:size; }
 /* The map keeps its proportions and fits the space it is given. */
-#projector-map .survey-map { position:absolute; inset:0; margin:auto; width:min(100cqw,100cqh * 1500 / 1388); height:auto; box-shadow:4px 5px 0 #ddd0b9; }
+#projector-map .survey-map { position:absolute; inset:0; margin:auto auto auto 0; width:min(100cqw,100cqh * 1500 / 1388); height:auto; box-shadow:4px 5px 0 #ddd0b9; }
 #projector-map .north { font-size:clamp(.65rem,.8vw,1rem); }
-.projector-map figcaption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem 1.2rem; font:650 clamp(.72rem,.9vw,1.15rem)/1.3 var(--body); color:var(--muted); }
 .map-key { display:flex; flex-wrap:wrap; gap:.3rem .9rem; }
 .map-key i { font-style:normal; display:inline-flex; align-items:center; gap:.35em; }
 .map-key i::before { content:""; width:.7em; height:.7em; border-radius:50%; background:var(--pin); }
@@ -1700,6 +1723,8 @@ footer {
 .voice-meta i { display:none; }
 .voice-meta b { color:#fffaf0; background:var(--red); padding:.15em .5em; border-radius:.2em; letter-spacing:.05em; }
 .voice-meta span { color:#fffaf0; background:#58544d; padding:.15em .5em; border-radius:.2em; }
+.voice-recorded { font-style:normal; color:var(--red); border:1px solid currentColor; padding:.1em .45em; border-radius:.2em; }
+.voice-recorded::before { content:"● "; }
 .voice-text { margin:0; font:600 clamp(1.05rem,1.65vw,2.25rem)/1.28 var(--display)!important; letter-spacing:-.01em; color:var(--ink); }
 .voice small { margin-top:auto; padding-top:.4vh; font-size:clamp(.75rem,.92vw,1.2rem); color:var(--muted); }
 .voice.fresh { border-left-width:7px; }
@@ -1719,13 +1744,13 @@ footer {
 @media(max-width:900px),(max-aspect-ratio:1/1) {
   .projector { height:auto; min-height:100svh; overflow:visible; }
   .projector-stage,.projector-foot { grid-template-columns:1fr; }
-  .projector-map { height:60vh; }
+  .side-frame { height:60vh; }
 }
 @media(max-width:700px) {
   .projector-top { flex-wrap:wrap; row-gap:.6rem; }
   .projector-tools { order:-1; width:100%; opacity:1; }
   .projector-tools { gap:.4rem; }
   .projector-tools :is(a,button) { flex:1 1 auto; display:inline-flex; align-items:center; justify-content:center; gap:.3rem; white-space:nowrap; padding:.4rem .45rem; font-size:.8rem; }
-  .projector-map { height:48vh; }
+  .side-frame { height:48vh; }
   .voice { min-height:0; }
 }

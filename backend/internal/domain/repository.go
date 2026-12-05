@@ -1,6 +1,9 @@
 package domain
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Repositories are the persistence contracts the service layer depends on.
 // Implementations live under internal/repository and must not leak SQL types.
@@ -15,6 +18,13 @@ type EntryRepository interface {
 	List(ctx context.Context, sessionID string) ([]Entry, error)
 	Create(ctx context.Context, e *Entry) error
 	Exists(ctx context.Context, id string) (bool, error)
+}
+
+// RecordingRepository stores voice-note audio.
+type RecordingRepository interface {
+	Create(ctx context.Context, r *Recording) error
+	Get(ctx context.Context, id string) (*Recording, error)
+	CountSince(ctx context.Context, clientID string, since time.Time) (int, error)
 }
 
 type ReplyRepository interface {
@@ -45,11 +55,12 @@ type JournalRepository interface {
 
 // Repositories bundles every contract for dependency injection.
 type Repositories struct {
-	Sessions  SessionRepository
-	Entries   EntryRepository
-	Replies   ReplyRepository
-	Materials MaterialRepository
-	Votes     VoteRepository
-	Reactions ReactionRepository
-	Journal   JournalRepository
+	Sessions   SessionRepository
+	Entries    EntryRepository
+	Replies    ReplyRepository
+	Materials  MaterialRepository
+	Votes      VoteRepository
+	Reactions  ReactionRepository
+	Journal    JournalRepository
+	Recordings RecordingRepository
 }

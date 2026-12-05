@@ -19,6 +19,7 @@ type memRepos struct {
 	votes     map[string]map[string]int // client -> session -> option
 	likes     map[string]map[string]bool
 	journal   []domain.JournalPost
+	recs      []domain.Recording
 }
 
 func newMem() *memRepos {
@@ -179,6 +180,38 @@ func (a reactionAdapter) Remove(ctx context.Context, r domain.Reaction) error {
 	return nil
 }
 
+type recordingAdapter struct{ *memRepos }
+
+func (a recordingAdapter) Create(ctx context.Context, r *domain.Recording) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	r.CreatedAt = fixedNow()
+	a.recs = append(a.recs, *r)
+	return nil
+}
+func (a recordingAdapter) Get(ctx context.Context, id string) (*domain.Recording, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, r := range a.recs {
+		if r.ID == id {
+			r := r
+			return &r, nil
+		}
+	}
+	return nil, domain.ErrNotFound
+}
+func (a recordingAdapter) CountSince(ctx context.Context, clientID string, since time.Time) (int, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := 0
+	for _, r := range a.recs {
+		if r.ClientID == clientID && !r.CreatedAt.Before(since) {
+			n++
+		}
+	}
+	return n, nil
+}
+
 type journalAdapter struct{ *memRepos }
 
 func (a journalAdapter) List(ctx context.Context) ([]domain.JournalPost, error) {
@@ -194,6 +227,7 @@ func (m *memRepos) all() domain.Repositories {
 		Votes:     m,
 		Reactions: reactionAdapter{m},
 		Journal:   journalAdapter{m},
+		Recordings: recordingAdapter{m},
 	}
 }
 

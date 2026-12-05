@@ -46,6 +46,22 @@ type Entry struct {
 	Location  string    `json:"location,omitempty"`
 	Art       string    `json:"art,omitempty"`
 	Created   string    `json:"created"` // RFC3339, kept as string to match the client contract
+	// MediaID points at a stored recording for voice notes. Unknown ids are dropped on create.
+	MediaID string `json:"mediaId,omitempty"`
+	// Duration is the length of a voice note in seconds.
+	Duration int `json:"duration,omitempty"`
+	// Likes counts the devices that appreciated this entry. Server-computed; ignored on create.
+	Likes int `json:"likes"`
+}
+
+// Recording is a voice-note audio file kept with the shared record.
+type Recording struct {
+	ID        string
+	ClientID  string
+	MimeType  string
+	Size      int
+	Data      []byte
+	CreatedAt time.Time
 }
 
 // Reply is a response to an entry.

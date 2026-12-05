@@ -104,10 +104,15 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 	})
 }
 
-// BodyLimit caps request bodies so a single client cannot exhaust memory.
+// BodyLimit caps request bodies so a single client cannot exhaust memory. Recording uploads
+// set their own, larger cap in their handler.
 func BodyLimit(n int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost && r.URL.Path == "/api/v1/recordings" {
+				next.ServeHTTP(w, r)
+				return
+			}
 			r.Body = http.MaxBytesReader(w, r.Body, n)
 			next.ServeHTTP(w, r)
 		})

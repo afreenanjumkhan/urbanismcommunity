@@ -16,8 +16,8 @@ const (
 	insertSession = `INSERT INTO sessions(id,code,title,date,end_date,place,neighborhood,description,art,tags,notes,poll,options,sample,map_latitude,map_longitude)
 	VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`
 	selectSession = `SELECT id,code,title,to_char(date,'YYYY-MM-DD'),to_char(end_date,'YYYY-MM-DD'),place,neighborhood,description,art,tags,notes,poll,options,sample,created_at,map_latitude,map_longitude FROM sessions`
-	insertEntry   = `INSERT INTO entries(id,session_id,type,name,hood,text,tags,location,art,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`
-	selectEntry   = `SELECT id,session_id,type,name,hood,text,tags,location,art,created FROM entries`
+	insertEntry   = `INSERT INTO entries(id,session_id,type,name,hood,text,tags,location,art,created,media_id,duration) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11,''),$12)`
+	selectEntry   = `SELECT id,session_id,type,name,hood,text,tags,location,art,created,COALESCE(media_id,''),duration,(SELECT count(*) FROM reactions x WHERE x.entry_id=entries.id) FROM entries`
 )
 
 func mapErr(err error) error {
@@ -97,7 +97,7 @@ func (r *entryRepo) List(ctx context.Context, sessionID string) ([]domain.Entry,
 	for rows.Next() {
 		var e domain.Entry
 		var created time.Time
-		if err := rows.Scan(&e.ID, &e.SessionID, &e.Type, &e.Name, &e.Hood, &e.Text, &e.Tags, &e.Location, &e.Art, &created); err != nil {
+		if err := rows.Scan(&e.ID, &e.SessionID, &e.Type, &e.Name, &e.Hood, &e.Text, &e.Tags, &e.Location, &e.Art, &created, &e.MediaID, &e.Duration, &e.Likes); err != nil {
 			return nil, err
 		}
 		e.Created = created.UTC().Format(time.RFC3339)
@@ -107,7 +107,7 @@ func (r *entryRepo) List(ctx context.Context, sessionID string) ([]domain.Entry,
 }
 
 func (r *entryRepo) Create(ctx context.Context, e *domain.Entry) error {
-	_, err := r.pool.Exec(ctx, insertEntry, e.ID, e.SessionID, string(e.Type), e.Name, e.Hood, e.Text, js(e.Tags), e.Location, e.Art, e.Created)
+	_, err := r.pool.Exec(ctx, insertEntry, e.ID, e.SessionID, string(e.Type), e.Name, e.Hood, e.Text, js(e.Tags), e.Location, e.Art, e.Created, e.MediaID, e.Duration)
 	return mapErr(err)
 }
 
@@ -115,6 +115,33 @@ func (r *entryRepo) Exists(ctx context.Context, id string) (bool, error) {
 	var ok bool
 	err := r.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM entries WHERE id=$1)`, id).Scan(&ok)
 	return ok, err
+}
+
+// ---- recordings ----
+
+type recordingRepo struct{ pool *pgxpool.Pool }
+
+func (r *recordingRepo) Create(ctx context.Context, x *domain.Recording) error {
+	_, err := r.pool.Exec(ctx, `INSERT INTO recordings(id,client_id,mime_type,size,data) VALUES($1,$2,$3,$4,$5)`, x.ID, x.ClientID, x.MimeType, x.Size, x.Data)
+	return mapErr(err)
+}
+
+func (r *recordingRepo) Get(ctx context.Context, id string) (*domain.Recording, error) {
+	x := domain.Recording{ID: id}
+	err := r.pool.QueryRow(ctx, `SELECT client_id,mime_type,size,data,created_at FROM recordings WHERE id=$1`, id).Scan(&x.ClientID, &x.MimeType, &x.Size, &x.Data, &x.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &x, nil
+}
+
+func (r *recordingRepo) CountSince(ctx context.Context, clientID string, since time.Time) (int, error) {
+	var n int
+	err := r.pool.QueryRow(ctx, `SELECT count(*) FROM recordings WHERE client_id=$1 AND created_at>=$2`, clientID, since).Scan(&n)
+	return n, err
 }
 
 // ---- replies ----

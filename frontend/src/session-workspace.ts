@@ -1,10 +1,11 @@
 import { privacy } from "./privacy";
 import { boot, markSessionSynced } from "./sync";
 import { auth, authCall } from "./auth";
+import { recordingURL, uploadRecording } from "./api";
 import type { Session } from "./types";
 import { UI_VERSION } from './ui-version';
 
-Object.assign(window,{fieldNotes:{privacy,auth,createSession:async(s:Session)=>{await authCall('/sessions','POST',s);markSessionSynced(s.id)}}});
+Object.assign(window,{fieldNotes:{privacy,auth,uploadRecording,recordingURL,createSession:async(s:Session)=>{await authCall('/sessions','POST',s);markSessionSynced(s.id)}}});
 const root=document.getElementById('root')!;
 root.innerHTML='<div class="fn-boot" role="status" aria-live="polite">Opening the field notes…<div class="fn-skeleton" aria-hidden="true"></div><div class="fn-skeleton" aria-hidden="true"></div></div>';
 

@@ -3,10 +3,12 @@
 package http
 
 import (
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -54,6 +56,8 @@ func NewRouter(svc *service.Services, log *slog.Logger, origins []string, auth .
 		r.Post("/replies", c.createReply)
 		r.Get("/materials", c.listMaterials)
 		r.Post("/materials", c.createMaterial)
+		r.Post("/recordings", c.createRecording)
+		r.Get("/recordings/{id}", c.getRecording)
 	})
 	return r
 }
@@ -204,6 +208,35 @@ func (c *Controller) createEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, v)
+}
+
+// createRecording stores a voice-note recording sent as the raw request body.
+func (c *Controller) createRecording(w http.ResponseWriter, r *http.Request) {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, service.MaxRecordingBytes+1))
+	if err != nil {
+		c.fail(w, r, domain.Invalid("recording is too large"))
+		return
+	}
+	rec, err := c.svc.Recordings.Create(r.Context(), middleware.ClientIDFrom(r.Context()), r.Header.Get("Content-Type"), data)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"id": rec.ID, "size": rec.Size})
+}
+
+// getRecording plays a recording back. ServeContent answers range requests, which Safari needs.
+func (c *Controller) getRecording(w http.ResponseWriter, r *http.Request) {
+	rec, err := c.svc.Recordings.Get(r.Context(), chi.URLParam(r, "id"))
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", rec.MimeType)
+	w.Header().Set("Content-Disposition", "inline")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	http.ServeContent(w, r, "", rec.CreatedAt, bytes.NewReader(rec.Data))
 }
 
 func (c *Controller) like(on bool) http.HandlerFunc {

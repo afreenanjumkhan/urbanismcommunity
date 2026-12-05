@@ -410,3 +410,37 @@ img.fn-failed{background:#e3d8c4;min-height:120px;border:1px dashed var(--muted)
 /* Arrival from the projected QR code. */
 .voice-invite { box-shadow:0 0 0 4px #fffaf0,0 0 0 7px #aa202a!important; }
 @media(prefers-reduced-motion:no-preference){ .voice-invite { animation:voice-invite 1.6s ease-in-out 3; } @keyframes voice-invite { 50% { box-shadow:0 0 0 4px #fffaf0,0 0 0 12px #aa202a66; } } }
+/* Spec 006: the room poll in the Midwood session sidebar, matching the Live board.
+   Each voice is a ballot card in the style of the conversation cards: square, ruled, ink on paper. */
+.room-poll-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.room-live{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--muted)}
+.room-live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 color-mix(in srgb,var(--red) 45%,transparent);animation:room-live 2s infinite}
+@keyframes room-live{70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.sidebar-prompt.room-poll>p{font-size:14px;line-height:1.5;color:var(--muted);margin:0 0 4px}
+.room-poll-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.room-ballot{position:relative;width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;text-align:left;padding:14px 14px 18px;background:#fff;border:1px solid var(--ink);border-radius:0;color:var(--ink);font:inherit;cursor:pointer;overflow:hidden;transition:transform .2s var(--ease,ease),box-shadow .2s var(--ease,ease)}
+.room-ballot:hover{transform:translate(-2px,-2px);box-shadow:3px 3px 0 var(--ink)}
+.room-ballot:active{transform:none;box-shadow:none}
+.room-ballot:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.room-ballot.backed{border-color:var(--red);box-shadow:inset 4px 0 0 var(--red)}
+.room-ballot.backed:hover{box-shadow:inset 4px 0 0 var(--red),3px 3px 0 var(--red)}
+.room-rank{font-size:13px;font-weight:800;letter-spacing:.04em;color:var(--red);font-variant-numeric:tabular-nums;padding-top:2px}
+.room-ballot-body{display:grid;gap:8px;min-width:0}
+.room-quote{font-size:15px;font-weight:600;line-height:1.35}
+.room-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.room-topic{color:var(--topic)}
+.room-topic::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;background:var(--topic);vertical-align:1px}
+.room-lead{color:#fff;background:var(--red);padding:2px 6px;letter-spacing:.08em}
+.room-back{display:grid;justify-items:center;gap:2px;min-width:44px;color:var(--muted)}
+.room-back b{font-size:18px;font-weight:800;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;animation:room-count .45s var(--ease,ease)}
+.room-back-label{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.backed .room-back,.backed .room-back b{color:var(--red)}
+@keyframes room-count{from{transform:scale(1.6)}}
+.room-meter{position:absolute;left:0;right:0;bottom:0;height:5px;background:color-mix(in srgb,var(--topic) 14%,transparent)}
+.room-meter i{display:block;height:100%;background:var(--topic);transition:width .6s var(--ease,ease)}
+.room-more{margin-top:10px}
+.room-more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--red);padding:8px 0;text-decoration:underline;text-underline-offset:3px}
+.room-poll-empty p{font-size:14px;color:var(--muted);margin:16px 0 8px}
+.sidebar-prompt.room-poll>small{font-size:12px;font-weight:600}
+@media(prefers-reduced-motion:reduce){.room-live::before,.room-back b{animation:none}.room-ballot,.room-meter i{transition:none}.room-ballot:hover{transform:none}}
+@media(forced-colors:active){.room-ballot.backed{border-width:3px}.room-meter i{background:Highlight}}

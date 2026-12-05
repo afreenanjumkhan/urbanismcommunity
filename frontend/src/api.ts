@@ -42,3 +42,32 @@ export const api = {
   vote: (sessionId: string, option: number) => call<void>("PUT", `/sessions/${sessionId}/vote`, { option }),
   like: (entryId: string, on: boolean) => call<void>(on ? "PUT" : "DELETE", `/entries/${entryId}/like`),
 };
+
+// Spec 006: voice-note recordings are kept with the assembly record so anyone can replay them.
+const RECORDING_ID = /^r_[0-9a-f]{16}$/;
+
+/** Sends a recording as the raw request body and returns the stored id. */
+export async function uploadRecording(audio: Blob): Promise<string> {
+  if (!api.enabled) throw new Error("Recordings need the assembly server.");
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 60000);
+  try {
+    const res = await fetch(`${BASE}/api/v1/recordings`, {
+      method: "POST",
+      headers: { "Content-Type": audio.type || "audio/webm", "X-Client-Id": clientId() },
+      body: audio,
+      signal: ctl.signal,
+    });
+    if (!res.ok) throw new Error(`POST /recordings -> ${res.status}`);
+    const { id } = (await res.json()) as { id: string };
+    if (!RECORDING_ID.test(id)) throw new Error("Unexpected recording id");
+    return id;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Playback address for a stored recording; empty for local-only media keys. */
+export function recordingURL(id?: string): string {
+  return api.enabled && id && RECORDING_ID.test(id) ? `${BASE}/api/v1/recordings/${id}` : "";
+}
