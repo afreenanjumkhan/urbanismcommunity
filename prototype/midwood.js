@@ -91,12 +91,165 @@
     ['assembly-notebook.svg','Room to gather · Notebook edition','A spiral-bound event poster shows neighbors discussing a map. The printed QR box is a placeholder.']
   ];
   let posterIndex=0, posterTimer, playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The projector is for the room: one question, the posters, one voice at a time, and a code to join.
+  const joinAddress='aiabrooklynurbanism.com/join';
+  function projectorView(){
+    return `<div class="projector">
+      <h1 class="visually-hidden">Midwood Assembly 001, projected</h1>
+      <header class="projector-top"><span class="projector-mark">B// Midwood · Assembly 001</span>
+        <span class="projector-live"><span id="wall-status" role="status">Connecting…</span><span id="feed-count"></span></span>
+        <div class="projector-tools"><a class="projector-home" href="#/home">Home</a><button type="button" id="projector-play">Pause</button><button type="button" id="projector-full">Full screen</button><a class="wall-mode projector-exit" href="#/sessions/FN4A2F37D">Exit</a></div></header>
+      <div class="projector-stage">
+        <p class="projector-question">Where do you pause, cross or meet a neighbor <em>in Midwood?</em></p>
+        <figure class="projector-map"><div id="projector-map"></div>
+          <figcaption><span id="map-caption"></span><span class="map-key">${Object.entries(topics).map(([t,c])=>'<i style="--pin:'+c+'">'+t+'</i>').join('')}<i style="--pin:#a32028">Journal place</i></span></figcaption></figure>
+      </div>
+      <div class="projector-foot">
+        <section class="projector-voices" aria-labelledby="voices-title"><h2 id="voices-title" class="visually-hidden">Voices from the room</h2>
+          <div class="voice-window"><ol class="voice-row" id="voice-row"></ol></div><div class="voice-progress" aria-hidden="true"><i id="voice-bar"></i><span id="voice-position"></span></div></section>
+        <aside class="projector-join" aria-label="Add your voice"><img src="${media}join-qr.svg" width="240" height="240" alt="QR code that opens ${joinAddress}">
+          <div><strong>Add your voice</strong><span>Scan to join the assembly</span><small>${joinAddress}</small></div></aside>
+      </div>
+    </div>`;
+  }
+  // Every contribution to the Midwood session, newest first: map pins and discussion comments.
+  const voices=new Map(), shownVoices=new Set();
+  function addVoice(entry){
+    if(!entry?.id || voices.has(entry.id) || !String(entry.text||'').trim())return false;
+    const pin=decodePin(entry,midwoodBounds);
+    voices.set(entry.id,{id:entry.id,text:String(entry.text).trim(),name:entry.name||'A neighbor',created:entry.created||'',
+      kind:pin?'Field note':entry.type==='voice'?'Voice note':'Comment',place:pin?.name||'',category:pin?.category||'',point:pin?.point,sample:Boolean(entry.sample)});
+    return true;
+  }
+  // Three voices share the screen. Every eight seconds the row slides along by one.
+  // Three voices on a room screen, one at a time on a phone.
+  const voiceTime=8000, narrowScreen=matchMedia('(max-width:700px)'), shown=()=>narrowScreen.matches?1:3;
+  narrowScreen.addEventListener('change',()=>{if(document.getElementById('voice-row'))updateFeed();});
+  let feedOrder=[], feedAt=0, feedSample, clockTimer, clockLeft=voiceTime, clockStarted=0, barMotion, freshId='';
+  function voiceCard(v,fresh){
+    const when=v.created?new Date(v.created).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'}):'';
+    const meta=[v.kind,v.place].filter(Boolean).map(escape).join(' · ');
+    return '<li class="voice'+(fresh?' fresh':'')+'" style="--voice:'+(topics[v.category]||'var(--red)')+'"><div class="voice-meta"><i aria-hidden="true"></i>'+meta+(fresh?'<b>Just added</b>':'')+(v.sample?'<span>Sample</span>':'')+'</div>'+
+      '<p class="voice-text">“'+escape(v.text.length>170?v.text.slice(0,167)+'…':v.text)+'”</p><small>'+escape(v.name)+(when?' · '+when:'')+(v.category?' · '+escape(v.category):'')+'</small></li>';
+  }
+  // The live map: journal places plus every located voice. Pins for the notes on screen light up.
+  function paintProjectorMap(){
+    const host=main.querySelector('#projector-map');
+    if(!host)return;
+    const located=feedOrder.filter(v=>v.point);
+    const key=located.map(v=>v.id).join();
+    if(host.dataset.key!==key){
+      host.dataset.key=key;
+      const stacks=new Map();
+      const add=(point,html)=>{const k=point.join(',');if(!stacks.has(k))stacks.set(k,{point,pins:''});stacks.get(k).pins+=html;};
+      mapPlaces().forEach((p,i)=>add(sites[p.id],'<span class="map-pin" style="--pin:#a32028" title="'+escape(p.name)+'"><span>'+(i+1)+'</span></span>'));
+      located.forEach(v=>add(v.point,'<span class="map-pin voice-pin" data-voice="'+escape(v.id)+'" style="--pin:'+topics[v.category]+'" title="'+escape(v.place)+'"><span></span></span>'));
+      host.innerHTML=surface([...stacks.values()].map(s=>'<div class="map-pin-stack" style="'+mapPosition(s.point)+'">'+s.pins+'</div>').join(''));
+      host.querySelector('.survey-map').setAttribute('aria-label','Live map of Midwood with '+located.length+' field '+(located.length===1?'note':'notes'));
+      host.querySelector('.survey-map').setAttribute('role','img');
+    }
+    const onScreen=new Set(feedOrder.length?Array.from({length:Math.min(shown(),feedOrder.length)},(_,i)=>feedOrder[(feedAt+i)%feedOrder.length].id):[]);
+    host.querySelectorAll('.voice-pin').forEach(pin=>{
+      const lit=onScreen.has(pin.dataset.voice);
+      pin.classList.toggle('lit',lit);pin.classList.toggle('fresh-pin',lit && pin.dataset.voice===freshId);
+    });
+    const caption=main.querySelector('#map-caption');
+    caption.textContent='Live map · '+places.length+' journal places · '+located.length+' field '+(located.length===1?'note':'notes');
+  }
+  function paintVoices(){
+    const row=main.querySelector('#voice-row');
+    if(!row)return;
+    const n=feedOrder.length, count=Math.min(shown(),n), extra=n>shown()?1:0;
+    row.style.setProperty('--shown',String(Math.max(count,1)));
+    // One card waits off to the right, ready to slide in.
+    row.innerHTML=Array.from({length:count+extra},(_,i)=>{const v=feedOrder[(feedAt+i)%n];return voiceCard(v,v.id===freshId);}).join('');
+    const pos=main.querySelector('#voice-position');
+    pos.textContent=n>shown()?(feedAt+1)+(shown()>1?'–'+((feedAt+shown()-1)%n+1):'')+' of '+n:'';
+    paintProjectorMap();
+  }
+  // A pausable clock; the red line underneath shows how long until the next move.
+  function stopClock(){clearTimeout(clockTimer);clockTimer=undefined;barMotion?.cancel();barMotion=undefined;}
+  function runClock(fresh=true){
+    clearTimeout(clockTimer);
+    if(feedOrder.length<=shown()){stopClock();return;}
+    if(fresh)clockLeft=voiceTime;
+    if(fresh || !barMotion){
+      barMotion?.cancel();
+      const bar=main.querySelector('#voice-bar');
+      if(bar && !reducedTravel.matches)barMotion=bar.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:voiceTime,easing:'linear',fill:'forwards'});
+    }
+    if(!playing){barMotion?.pause();return;}
+    barMotion?.play();
+    clockStarted=performance.now();
+    clockTimer=setTimeout(advanceVoices,clockLeft);
+  }
+  function feedPlayback(on){
+    if(!main.querySelector('#voice-row'))return;
+    if(on)runClock(false);
+    else if(clockTimer){clearTimeout(clockTimer);clockTimer=undefined;clockLeft=Math.max(0,clockLeft-(performance.now()-clockStarted));barMotion?.pause();}
+  }
+  function advanceVoices(){
+    const row=main.querySelector('#voice-row');
+    if(!row || feedOrder.length<=shown())return;
+    const done=()=>{feedAt=(feedAt+1)%feedOrder.length;if(freshId && !feedOrder.slice(feedAt,feedAt+shown()).some(v=>v.id===freshId))freshId='';paintVoices();runClock();};
+    if(reducedTravel.matches){done();return;}
+    const step=row.firstElementChild.getBoundingClientRect().width+parseFloat(getComputedStyle(row).columnGap||0);
+    row.animate([{transform:'none'},{transform:'translateX(-'+step+'px)'}],{duration:800,easing:'cubic-bezier(.65,0,.35,1)'}).onfinish=done;
+  }
+  function updateFeed(){
+    const row=main.querySelector('#voice-row');
+    if(!row)return;
+    wallStatus();
+    const list=[...voices.values()].sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+    main.querySelector('#feed-count').textContent=list.length?' · '+list.length+(list.length===1?' voice':' voices'):'';
+    const first=!feedOrder.length, fresh=first?undefined:list.find(v=>!shownVoices.has(v.id));
+    const firstShown=feedOrder[feedAt]?.id;
+    list.forEach(v=>shownVoices.add(v.id));
+    if(!list.length){feedOrder=[];stopClock();row.innerHTML='<li class="voice voice-first"><p class="voice-text">Be the first voice tonight.</p><small>Scan the code and choose Add your voice.</small></li>';row.style.setProperty('--shown','1');paintProjectorMap();return;}
+    feedOrder=list;
+    // A new note goes straight to the front; otherwise the row carries on where it was.
+    if(fresh){freshId=fresh.id;feedAt=list.indexOf(fresh);}
+    else feedAt=Math.max(0,list.findIndex(v=>v.id===firstShown));
+    paintVoices();
+    if(fresh && !reducedTravel.matches)row.querySelector('.fresh')?.animate([{opacity:0,transform:'translateY(1.2rem) scale(.97)'},{opacity:1,transform:'none'}],{duration:700,easing:'cubic-bezier(.2,.8,.2,1)'});
+    if(first || fresh)runClock();
+  }
+  let toolsTimer;
+  function bindProjector(){
+    const view=main.querySelector('.projector'), full=main.querySelector('#projector-full');
+    const wake=()=>{view.classList.add('awake');clearTimeout(toolsTimer);toolsTimer=setTimeout(()=>view.classList.remove('awake'),2500);};
+    view.addEventListener('pointermove',wake);view.addEventListener('pointerdown',wake);wake();
+    const label=()=>{full.textContent=document.fullscreenElement?'Exit full screen':'Full screen';};
+    full.onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});};
+    document.onfullscreenchange=label;label();
+    shownVoices.clear();feedOrder=[];feedAt=0;freshId='';stopClock();
+  }
+  function startSampleFeed(){
+    // Local preview only: shows how notes will move on the screen. Nothing is saved or sent.
+    if(!['127.0.0.1','localhost'].includes(location.hostname) || !new URLSearchParams(location.search).has('sample'))return;
+    feedSample=true;
+    const at=minutes=>new Date(Date.now()-minutes*60000).toISOString();
+    const samples=[
+      ['The deck over the tracks at Newkirk is where I run into people from my building.','Newkirk Plaza · 40.6351, -73.9628','Gathering',40],
+      ['I wait for the B68 here every morning. Somewhere to sit out of the sun would help.','',null,33],
+      ['Crossing Flatbush at Hillel feels rushed when the light changes.','Hillel Plaza · 40.63262, -73.94805','Walking & transit',25],
+      ['The library plaza on Avenue J is my after-school spot with my kids.','Avenue J · 40.6254, -73.9605','Care & upkeep',18],
+      ['Could the next assembly visit Cortelyou Road on a market day?','',null,9],
+      ['The benches outside the Kings Highway station are always full by noon.','',null,52],
+      ['Wider sidewalks on Avenue M would make room for strollers and shopping carts.','Avenue M · 40.6222, -73.9590','Access',47],
+      ['We need more trash cans near the plaza after weekend markets.','Newkirk Plaza · 40.6351, -73.9628','Care & upkeep',4]
+    ];
+    samples.forEach(([text,location,tag,ago],i)=>addVoice({id:'sample-'+i,type:'text',text,location,tags:tag?[tag]:[],name:'Sample neighbor',created:at(ago),sample:true}));
+    let next=0;
+    const arrivals=['Shade on the benches by the station would make a big difference in July.','I meet my neighbors at the corner store on East 16th more than anywhere else.'];
+    const timer=setInterval(()=>{
+      if(!onWall() || next>=arrivals.length){clearInterval(timer);return;}
+      addVoice({id:'sample-new-'+next,type:'text',text:arrivals[next++],name:'Sample neighbor',created:new Date().toISOString(),sample:true});updateFeed();
+    },20000);
+  }
   function showBoard(projecting=false) {
-    main.innerHTML=projecting?'<div class="wrap projection"><h1 class="visually-hidden">Midwood session board</h1>'+wallMarkup+'</div>':board.innerHTML;
-    if(projecting){
-      const back=main.querySelector('.wall-mode');
-      back.href='#/board';back.textContent='Exit projector view';
-    }else{
+    main.innerHTML=projecting?projectorView():board.innerHTML;
+    if(!projecting){
       const tab=main.querySelector('.wall-folder-tab');
       const pages=main.querySelector('#home-folder-pages');
       tab.onclick=()=>{
@@ -106,7 +259,13 @@
         tab.querySelector('span').textContent=pages.hidden?'+':'−';
       };
     }
-    const art=main.querySelector('#desk-image'),play=main.querySelector('#poster-play');
+    if(projecting){
+      const pause=main.querySelector('#projector-play');
+      const label=()=>{pause.textContent=playing?'Pause':'Play';};
+      pause.onclick=()=>{playing=!playing;label();feedPlayback(playing);};
+      label();bindProjector();if(!feedSample)startSampleFeed();updateFeed();return;
+    }
+    const art=main.querySelector('#desk-image'),play=main.querySelector('#poster-play'),playLabel=['Pause rotation','Play rotation'];
     function turn(step){
       posterIndex=(posterIndex+step+posters.length)%posters.length;
       const [file,title,alt]=posters[posterIndex];
@@ -117,12 +276,14 @@
     }
     function schedule(){
       clearInterval(posterTimer);
-      play.textContent=playing?'Pause rotation':'Play rotation';
+      play.textContent=playing?playLabel[0]:playLabel[1];
+      feedPlayback(playing);
       if(playing)posterTimer=setInterval(()=>{if(!document.hidden)turn(1)},7000);
     }
     main.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{turn(Number(b.dataset.step));schedule()});
     play.onclick=()=>{playing=!playing;schedule()};
     turn(0);schedule();
+    main.querySelector('.present-board').onclick=()=>{document.documentElement.requestFullscreen?.().catch(()=>{});};
     main.querySelector('#wall-surface').innerHTML=surface('')+sourceLine();
     const filter=main.querySelector('#wall-filter');
     filter.innerHTML=choices([['','All pins'],['Journal','Journal'],...Object.keys(topics).map(t=>[t,t])]);
@@ -900,11 +1061,12 @@
   function wallStatus(){
     const badge=main.querySelector('#wall-status');
     if(!badge)return;
-    const state=connected()?feedState:'offline';
-    const label={live:'Live · every 5 sec',connecting:'Connecting…',retry:'Connection lost · retrying',offline:'Local view · this tab only'}[state];
+    const state=feedSample?'sample':connected()?feedState:'offline';
+    const label={live:'Live · every 5 sec',connecting:'Connecting…',retry:'Connection lost · retrying',offline:'Local view · this tab only',sample:'Preview · sample notes'}[state];
     if(badge.textContent!==label)badge.textContent=label;
     badge.dataset.state=state;
     main.querySelectorAll('.wall-actions a').forEach(a=>{a.target=connected()?'_blank':'_self'});
+    if(state==='sample')return;
   }
   function marker(p,index,href,selected=false){
     const label=(p.category==='Journal'?'Open journal page for ':p.category+' · ')+p.name;
@@ -1145,12 +1307,14 @@
         const entries=await window.boroughAPI.entries(midwood.id);
         let added=false;
         for(const entry of entries){
+          if(entry.sessionId===midwood.id && addVoice(entry))added=true;
           if(entry.sessionId!==midwood.id || pinsFor(sessionCode).has(entry.id))continue;
           const pin=decodePin(entry,midwoodBounds);
           if(pin){pinsFor(sessionCode).set(pin.id,pin);added=true;}
         }
         feedState='live';
-        if(onWall()){if(added)updateWall();else wallStatus();}
+        if(onWall())updateFeed();
+        else if(onWall()){if(added)updateWall();else wallStatus();}
         else if(added && mapCode===sessionCode && /\/(map|records)(\/|$)/.test(route()))render();
         return;
       }
@@ -1162,12 +1326,14 @@
       const byId=new Map([...registry.values()].map(s=>[s.id,s]));
       for(const entry of state.entries){
         const matched=byId.get(entry.sessionId);
+        if(matched?.code===sessionCode)addVoice(entry);
         const bounds=boundsFor(matched);if(!bounds)continue;
         const p=decodePin(entry,bounds);if(p && !pinsFor(matched.code).has(p.id)){pinsFor(matched.code).set(p.id,p);if(matched.code===mapCode)pinsChanged=true;}
       }
       const initial=!archiveReady;archiveReady=true;
       feedState=registry.has(sessionCode)?'live':'retry';
-      if(onWall()) updateWall();
+      if(onWall())updateFeed();
+      else if(onWall()) updateWall();
       else if(route()==='/sessions' && (initial || beforeCount!==registry.size))fillCollection();
       else if((initial && route().startsWith('/sessions/') && !document.getElementById('field-note')) || (pinsChanged && (route().includes('/map') || route().includes('/records'))))render();
     }catch{feedState='retry';if(onWall())wallStatus();else if(route()==='/sessions')fillCollection();else if(!archiveReady && document.querySelector('.inner [role=status]')) main.innerHTML=page('SESSIONS','<p>The session service is unavailable. Reopen this folder to try again.</p><a href="#/sessions">Return to Sessions</a>');}finally{refreshing=false;}
@@ -1187,6 +1353,9 @@
   function canonical(path) {
     if(path==='/sessions/midwood-002' || path==='/sessions/midwood-002/suggest')return path.replace('/sessions/midwood-002',proposalPath);
     if(path==='/' || path==='/about' || path==='/about/')return '/home';
+    // The short address on the projected QR code opens the assembly with Add your voice highlighted.
+    if(path==='/project')return '/board';
+    if(path==='/join'){pendingActivity='voice';return fileHref('assembly').slice(1);}
     const [,key,id,oldTab,photo] = path.split('/');
     if(key==='sessions' && id===sessionCode && oldTab==='photos') return fileHref('assembly',photo).slice(1);
     const material = {journal:'journal',atlas:'atlas','field-note':'fieldnotes',notepad:'fieldnotes',records:'records',archives:'records',session:'assembly'};
@@ -1434,7 +1603,7 @@
     return holder.content.firstChild;
   }
   const leadIcons = [
-    ['#site-nav a[href="#/home"],.trail a[href="#/home"]','home'],
+    ['#site-nav a[href="#/home"],.trail a[href="#/home"],.projector-home','home'],
     ['#site-nav a[href="#/sessions"],.footer-links a[href="#/sessions"],.desk-cta','folder'],
     ['#site-nav a[href="#/board"]','map'],['#site-nav a[href="#/committee"]','users'],
     ['#site-nav a[href="#/contact"],.footer-links a[href="#/contact"],.record a[href^="mailto:"]','mail'],
@@ -1447,7 +1616,7 @@
     ['#format-assembly,[data-activity=discussion],.record a[href*="whatsapp"]','chat'],['[data-activity=poll]','poll'],
     ['.record a[href*="aiabrooklyn.org"]','landmark'],['.book-close','close'],['.guide-zoom','zoom'],
     ['.assembly-album>summary,a.under[href$="event-poster.svg"]','image'],['#board-login','lock'],['#board-logout','logout'],['#new-session','plus'],
-    ['.wall-mode[href="#/project"]','screen'],['.wall-mode[href="#/board"]','close'],['#content a[href$=".pdf"]','file'],
+    ['.wall-mode[href="#/project"],.present-board','screen'],['.projector-exit','close'],['#content a[href$=".pdf"]','file'],
     ['.walk-play,#poster-play','play',/^Play/],['.walk-play,#poster-play','pause',/^Pause/],
     ['#content button','pin',/^Add to session map/],['#content button','save',/^Keep in my notepad/],['#content button','archive',/^Review for the/],
     ['#content button','download',/^Download/],['#content button','mail',/email draft/i],
@@ -1512,7 +1681,7 @@
     if(view?.filter!==undefined)activeFilter=view.filter;
     if(view?.board){posterIndex=view.board.poster;playing=view.board.playing;}
     const [,root,code,section='',rawDetail='']=path.split('/');
-    document.body.classList.toggle('projecting',path==='/project');
+    document.body.classList.toggle('projecting',path==='/board');
     let detail; try{detail=decodeURIComponent(rawDetail)}catch{detail=''}
     mapCode=root==='sessions' && registry.has(code)?code:sessionCode;
     geo=boundsFor(registry.get(mapCode))||midwoodBounds;
@@ -1547,7 +1716,7 @@
       }
     } else if(path===proposalPath || path===proposalPath+'/suggest'){ proposalFolder(section);title=section?'Place suggestion · Assembly 002':'Assembly 002'; }
     else if(root==='sessions' && registry.has(code)){ showOtherSession(registry.get(code),section,detail);title=registry.get(code).title; }
-    else if(onWall()){showBoard(root==='project');title=root==='project'?'Midwood projection board':'Midwood live board';if(moveFocus)refreshArchive();}
+    else if(onWall()){showBoard(true);title='Midwood live board';if(moveFocus)refreshArchive();}
     else if(root==='sessions' && code && connected() && !archiveReady){ main.innerHTML=page('SESSIONS','<p role="status">Loading the session folder…</p>');title='Sessions'; }
     else if(root==='sessions' && !code){ main.innerHTML=collection();fillCollection();title='Sessions'; }
     else if(root==='home' && (!code || path==='/home/research' || path==='/home/pillars')){ main.innerHTML=home();title='Home';stopAboutWalk=bindStreetWalk(main.querySelector('.about-walk'),view?.walk);bindResearchFiles(); }

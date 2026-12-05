@@ -409,4 +409,8 @@ img.fn-failed{background:#e3d8c4;min-height:120px;border:1px dashed var(--muted)
   .sidebar-prompt.opened-session-poll:focus-within { outline-color:Highlight !important; }
 }
 
+/* Arrival from the projected QR code. */
+.voice-invite { box-shadow:0 0 0 4px #fffaf0,0 0 0 7px #aa202a!important; }
+@media(prefers-reduced-motion:no-preference){ .voice-invite { animation:voice-invite 1.6s ease-in-out 3; } @keyframes voice-invite { 50% { box-shadow:0 0 0 4px #fffaf0,0 0 0 12px #aa202a66; } } }
+
 /* END ACCESSIBLE REVISION */

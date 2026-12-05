@@ -1,2 +1,2 @@
 // Generated from the canonical prototype.
-export const UI_VERSION = '7868b5803b261af9';
+export const UI_VERSION = 'c2f09fcb01246368';

@@ -166,6 +166,16 @@ lucide-react/dist/esm/lucide-react.js:
  let openingActivity=null;
  function focusOpeningActivity(){
   if(!openingActivity || location.hash!=='#/session/FN4A2F37D')return;
+  if(openingActivity==='voice'){
+   // Arrivals from the projected QR code: point straight at Add your voice.
+   const voice=document.querySelector('.session-detail-actions button.red');
+   if(!voice)return;
+   openingActivity=null;
+   voice.classList.add('voice-invite');
+   voice.focus({preventScroll:true});voice.scrollIntoView({block:'center'});
+   voice.addEventListener('click',()=>voice.classList.remove('voice-invite'),{once:true});
+   return;
+  }
   if(openingActivity==='discussion'){
    const conversation=document.querySelector('.session-tabs button');
    if(conversation?.getAttribute('aria-pressed')==='false'){conversation.click();return;}
@@ -189,7 +199,7 @@ lucide-react/dist/esm/lucide-react.js:
  if(embedded){
   window.addEventListener('message',event=>{
    if(event.source!==window.parent || event.origin!==location.origin) return;
-   if(event.data?.type==='borough-opening-activity' && ['poll','discussion'].includes(event.data.activity)){
+   if(event.data?.type==='borough-opening-activity' && ['poll','discussion','voice'].includes(event.data.activity)){
     openingActivity=event.data.activity;
     focusOpeningActivity();
     return;

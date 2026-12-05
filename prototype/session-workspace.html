@@ -612,6 +612,10 @@ img.fn-failed{background:#e3d8c4;min-height:120px;border:1px dashed var(--muted)
   .sidebar-prompt.opened-session-poll:focus-within { outline-color:Highlight !important; }
 }
 
+/* Arrival from the projected QR code. */
+.voice-invite { box-shadow:0 0 0 4px #fffaf0,0 0 0 7px #aa202a!important; }
+@media(prefers-reduced-motion:no-preference){ .voice-invite { animation:voice-invite 1.6s ease-in-out 3; } @keyframes voice-invite { 50% { box-shadow:0 0 0 4px #fffaf0,0 0 0 12px #aa202a66; } } }
+
 /* END ACCESSIBLE REVISION */</style>
 </head>
 <body>
@@ -785,6 +789,16 @@ lucide-react/dist/esm/lucide-react.js:
  let openingActivity=null;
  function focusOpeningActivity(){
   if(!openingActivity || location.hash!=='#/session/FN4A2F37D')return;
+  if(openingActivity==='voice'){
+   // Arrivals from the projected QR code: point straight at Add your voice.
+   const voice=document.querySelector('.session-detail-actions button.red');
+   if(!voice)return;
+   openingActivity=null;
+   voice.classList.add('voice-invite');
+   voice.focus({preventScroll:true});voice.scrollIntoView({block:'center'});
+   voice.addEventListener('click',()=>voice.classList.remove('voice-invite'),{once:true});
+   return;
+  }
   if(openingActivity==='discussion'){
    const conversation=document.querySelector('.session-tabs button');
    if(conversation?.getAttribute('aria-pressed')==='false'){conversation.click();return;}
@@ -808,7 +822,7 @@ lucide-react/dist/esm/lucide-react.js:
  if(embedded){
   window.addEventListener('message',event=>{
    if(event.source!==window.parent || event.origin!==location.origin) return;
-   if(event.data?.type==='borough-opening-activity' && ['poll','discussion'].includes(event.data.activity)){
+   if(event.data?.type==='borough-opening-activity' && ['poll','discussion','voice'].includes(event.data.activity)){
     openingActivity=event.data.activity;
     focusOpeningActivity();
     return;
