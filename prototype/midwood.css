@@ -1586,6 +1586,8 @@ footer {
 
 .site-colophon { border-top:4px solid var(--red); }
 .site-colophon .footer-in { width:min(calc(100% - clamp(2rem,6vw,6rem)),94rem); padding-block:clamp(1.6rem,3vw,2.75rem); display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.footer-credit { grid-column:1 / -1; margin:1.1rem 0 0; padding-top:.8rem; border-top:1px solid color-mix(in srgb,currentColor 18%,transparent); font:500 .74rem/1.4 var(--body); letter-spacing:.02em; opacity:.72; }
+.footer-credit a { color:inherit; text-decoration:underline; text-underline-offset:.2em; text-decoration-thickness:1px; }
 .footer-signature { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1.15rem; }
 .footer-signature .footer-brand { display:inline-flex; }
 .footer-signature strong { font-size:clamp(.95rem,1.4vw,1.15rem); }

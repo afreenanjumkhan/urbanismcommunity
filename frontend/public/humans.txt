@@ -1,0 +1,8 @@
+/* TEAM */
+Concept, design and development: Afreen Anjum Khan
+LinkedIn: https://www.linkedin.com/in/afreen-anjum-khan
+For: AIA Brooklyn Urbanism Committee
+
+/* SITE */
+Built with: Vite, TypeScript, Go, PostgreSQL
+Typefaces: Figtree
