@@ -1676,10 +1676,16 @@ footer {
 .projector-tools a,.projector-tools button { color:var(--ink); background:#fffaf0; border:1px solid #b9ab94; border-radius:.3rem; padding:.35rem .8rem; font:inherit; font-weight:700; text-decoration:none; cursor:pointer; }
 .projector-tools :is(a,button):hover { background:var(--red); border-color:var(--red); color:#fffaf0; }
 .projector.awake { cursor:auto; } .projector:not(.awake) { cursor:none; }
-.projector-stage { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:4vw; align-items:center; min-height:0; }
-.projector-question { margin:0; font:700 clamp(2rem,5vw,7rem)/1 var(--display); letter-spacing:-.04em; }
-.projector-question em { display:block; font-style:normal; color:var(--red); }
-.projector-side { align-self:stretch; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:1.2vh; }
+/* Two matched frames: the invitation on the left, the live map or poll on the right. They share
+   rows, so the label, the frame and the line underneath line up across the screen. */
+.projector-stage { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; column-gap:3.5vw; row-gap:1.2vh; min-height:0; }
+.projector-lead,.projector-side { grid-row:1 / 4; display:grid; grid-template-rows:subgrid; min-height:0; }
+.lead-label { align-self:center; font:750 clamp(.68rem,.8vw,1.05rem)/1.2 var(--body); letter-spacing:.08em; text-transform:uppercase; color:var(--red); }
+.invite-frame { position:relative; margin:0; min-height:0; container-type:size; }
+.invite-frame img { position:absolute; inset:0; margin:auto auto auto 0; display:block; width:min(100cqw,100cqh * 16 / 9); height:auto; aspect-ratio:16/9; object-fit:cover; border:1px solid #9b937e; box-shadow:4px 5px 0 #ddd0b9; }
+.projector-question { margin:0; max-width:30ch; font:700 clamp(1.25rem,2.3vw,3.3rem)/1.06 var(--display); letter-spacing:-.03em; }
+.projector-question em { font-style:normal; color:var(--red); }
+
 .side-switch { display:flex; gap:.3rem; justify-self:start; padding:.2rem; border:1px solid #c9bba3; border-radius:99px; font:700 clamp(.72rem,.85vw,1.1rem)/1 var(--body); }
 .side-switch button { font:inherit; color:var(--muted); background:none; border:0; border-radius:99px; padding:.4em .9em; cursor:pointer; }
 .side-switch button[aria-pressed="true"] { color:#fffaf0; background:var(--ink); }
@@ -1688,7 +1694,7 @@ footer {
 .side-frame { position:relative; min-height:0; container-type:size; }
 .side-frame > * { position:absolute; inset:0; margin:0; }
 .side-caption { display:grid; }
-.side-caption > p { grid-area:1 / 1; margin:0; display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem 1.2rem; font:650 clamp(.72rem,.9vw,1.15rem)/1.3 var(--body); color:var(--muted); }
+.side-caption > p { grid-area:1 / 1; align-self:start; margin:0; display:flex; flex-wrap:wrap; align-content:flex-start; justify-content:space-between; gap:.4rem 1.2rem; font:650 clamp(.72rem,.9vw,1.15rem)/1.3 var(--body); color:var(--muted); }
 .side-map,.side-poll { transition:opacity .6s,visibility .6s; }
 .projector-side[data-show="map"] .side-poll,.projector-side[data-show="poll"] .side-map { opacity:0; visibility:hidden; }
 .poll-card { position:absolute; inset:0; margin:auto auto auto 0; box-sizing:border-box; width:min(100cqw,100cqh * 1500 / 1388); aspect-ratio:1500/1388; display:flex; flex-direction:column; gap:2.2cqh; padding:4cqh 4.5cqh; background:#fbf7ee; border:1px solid #9b937e; box-shadow:4px 5px 0 #ddd0b9; overflow:hidden; }
@@ -1746,13 +1752,18 @@ footer {
 @media(max-width:900px),(max-aspect-ratio:1/1) {
   .projector { height:auto; min-height:100svh; overflow:visible; }
   .projector-stage,.projector-foot { grid-template-columns:1fr; }
-  .side-frame { height:60vh; }
+  .projector-stage { grid-template-rows:none; row-gap:3vh; }
+  .projector-lead,.projector-side { grid-row:auto; grid-template-rows:none; display:flex; flex-direction:column; gap:1.2vh; }
+  .invite-frame { container-type:normal; }
+  .invite-frame img { position:static; width:100%; }
+  .side-frame { height:auto; aspect-ratio:1500/1388; max-height:70vh; }
+  .side-switch { align-self:flex-start; }
 }
 @media(max-width:700px) {
   .projector-top { flex-wrap:wrap; row-gap:.6rem; }
   .projector-tools { order:-1; width:100%; opacity:1; }
   .projector-tools { gap:.4rem; }
   .projector-tools :is(a,button) { flex:1 1 auto; display:inline-flex; align-items:center; justify-content:center; gap:.3rem; white-space:nowrap; padding:.4rem .45rem; font-size:.8rem; }
-  .side-frame { height:48vh; }
+  .side-frame { height:auto; aspect-ratio:1500/1388; }
   .voice { min-height:0; }
 }

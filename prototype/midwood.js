@@ -100,7 +100,11 @@
         <span class="projector-live"><span id="wall-status" role="status">Connecting…</span><span id="feed-count"></span></span>
         <div class="projector-tools"><a class="projector-home" href="#/home">Home</a><button type="button" id="projector-play">Pause</button><button type="button" id="projector-full">Full screen</button><a class="wall-mode projector-exit" href="#/sessions/FN4A2F37D">Exit</a></div></header>
       <div class="projector-stage">
-        <p class="projector-question">Where do you pause, cross or meet a neighbor <em>in Midwood?</em></p>
+        <div class="projector-lead">
+          <span class="lead-label">AIA Brooklyn invitation · Cortelyou Library · December 15, 6:00–7:45 pm</span>
+          <figure class="invite-frame"><img src="${media}meet-me-in-midwood.webp" width="1600" height="900" alt="AIA Brooklyn Invitation: Midwood Public Space Community Conversation. Meet me in Midwood. The city as a collective work: a mixer."></figure>
+          <p class="projector-question">Where do you pause, cross or meet a neighbor <em>in Midwood?</em></p>
+        </div>
         <div class="projector-side" data-show="map">
           <div class="side-switch" aria-label="Show on screen"><button type="button" data-side="map" aria-pressed="true">Live map</button><button type="button" data-side="poll" aria-pressed="false">Room poll</button></div>
           <div class="side-frame">
@@ -774,7 +778,7 @@
       <div class="profile-body"><span class="tag">${role}</span><h2>${name}</h2>
       <p>${title}</p><a href="https://www.linkedin.com/in/${profile}" aria-label="${name} on LinkedIn">LinkedIn profile</a></div></article>`).join('');
     return page('COMMITTEE',intro('AIA BROOKLYN','The Urbanism <em>Committee.</em>','Meet the co-chairs and board members behind the neighborhood sessions.')+
-      '<div class="profile-grid">'+roster+'</div><p class="source-line">Afreen Anjum Khan supplied her portrait. Additional portraits supplied by Tony Powers for the <a href="https://aia-brooklyn-urbanism.pages.dev/#/about">committee profiles</a>.</p>');
+      '<div class="profile-grid">'+roster+'</div>');
   }
   function atlas(layer) {
     const proximity = layer === 'proximity';
