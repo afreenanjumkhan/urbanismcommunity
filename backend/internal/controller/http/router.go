@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -27,17 +28,50 @@ type Controller struct {
 	auth *service.Auth
 }
 
-func NewRouter(svc *service.Services, log *slog.Logger, origins []string, auth ...*service.Auth) http.Handler {
+// Options configures the HTTP layer. The zero value suits tests: no allowed origins,
+// no trusted proxy header, default rate limits.
+type Options struct {
+	Origins            []string
+	Production         bool
+	TrustedProxyHeader string
+	Limits             *middleware.Limits
+	Now                func() time.Time
+}
+
+func NewRouter(svc *service.Services, log *slog.Logger, opts Options, auth ...*service.Auth) http.Handler {
 	c := &Controller{svc: svc, log: log}
 	if len(auth) > 0 {
 		c.auth = auth[0]
 	}
+	limits := middleware.DefaultLimits
+	if opts.Limits != nil {
+		limits = *opts.Limits
+	}
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.Recover(log), middleware.Logger(log), middleware.CORS(origins), middleware.ClientID, middleware.BodyLimit(1<<20))
+	r.Use(
+		middleware.RequestID,
+		middleware.Recover(log),
+		middleware.SecurityHeaders(opts.Production),
+		middleware.Logger(log),
+		middleware.CORS(opts.Origins),
+		middleware.ClientID,
+		middleware.ClientIP(opts.TrustedProxyHeader),
+		middleware.NewRateLimiter(limits, log).Middleware,
+		middleware.OriginGuard(opts.Origins),
+		middleware.BodyLimit(1<<20),
+	)
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
+	r.Get("/api/versions", c.versions)
 
-	r.Route("/api/v1", func(r chi.Router) {
+	r.With(middleware.Version(2)).Route("/api/v2", c.v2Routes)
+
+	// Version 1 is deprecated (see v2.go). Its routes stay as they were until the sunset.
+	r.With(middleware.Version(1), middleware.Deprecated(v1DeprecatedSince, v1Sunset, "/api/v2", now)).Route("/api/v1", func(r chi.Router) {
 		c.authRoutes(r)
 		r.Get("/state", c.getState)
 		r.Get("/journal", c.listJournal)
@@ -160,7 +194,11 @@ func (c *Controller) createSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Controller) tally(w http.ResponseWriter, r *http.Request) {
-	v, err := c.svc.Votes.Tally(r.Context(), chi.URLParam(r, "id"))
+	c.tallyFor(w, r, chi.URLParam(r, "id"))
+}
+
+func (c *Controller) tallyFor(w http.ResponseWriter, r *http.Request, sessionID string) {
+	v, err := c.svc.Votes.Tally(r.Context(), sessionID)
 	if err != nil {
 		c.fail(w, r, err)
 		return
@@ -173,6 +211,10 @@ func (c *Controller) tally(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *Controller) vote(w http.ResponseWriter, r *http.Request) {
+	c.voteFor(w, r, chi.URLParam(r, "id"))
+}
+
+func (c *Controller) voteFor(w http.ResponseWriter, r *http.Request, sessionID string) {
 	var in struct {
 		Option int `json:"option"`
 	}
@@ -180,7 +222,7 @@ func (c *Controller) vote(w http.ResponseWriter, r *http.Request) {
 		c.fail(w, r, err)
 		return
 	}
-	if err := c.svc.Votes.Cast(r.Context(), middleware.ClientIDFrom(r.Context()), chi.URLParam(r, "id"), in.Option); err != nil {
+	if err := c.svc.Votes.Cast(r.Context(), middleware.ClientIDFrom(r.Context()), sessionID, in.Option); err != nil {
 		c.fail(w, r, err)
 		return
 	}
@@ -222,18 +264,23 @@ func (c *Controller) createRecording(w http.ResponseWriter, r *http.Request) {
 		c.fail(w, r, err)
 		return
 	}
+	w.Header().Set("Location", "/api/v2/recordings/"+rec.ID)
 	writeJSON(w, http.StatusCreated, map[string]any{"id": rec.ID, "size": rec.Size})
 }
 
 // getRecording plays a recording back. ServeContent answers range requests, which Safari needs.
 func (c *Controller) getRecording(w http.ResponseWriter, r *http.Request) {
-	rec, err := c.svc.Recordings.Get(r.Context(), chi.URLParam(r, "id"))
+	c.serveRecording(w, r, chi.URLParam(r, "id"))
+}
+
+func (c *Controller) serveRecording(w http.ResponseWriter, r *http.Request, id string) {
+	rec, err := c.svc.Recordings.Get(r.Context(), id)
 	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", rec.MimeType)
-	w.Header().Set("Content-Disposition", "inline")
+	w.Header().Set("Content-Disposition", `inline; filename="voice-note"`)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	http.ServeContent(w, r, "", rec.CreatedAt, bytes.NewReader(rec.Data))
@@ -328,7 +375,19 @@ func (c *Controller) exportCSV(w http.ResponseWriter, r *http.Request) {
 	_ = cw.Write([]string{"entry_id", "created", "session_code", "session_title", "session_date", "neighborhood", "type", "name", "hood", "location", "tags", "text", "reply_count", "sample_session"})
 	for _, e := range v.Entries {
 		s := sessions[e.SessionID]
-		_ = cw.Write([]string{e.ID, e.Created, s.Code, s.Title, s.Date, s.Neighborhood, string(e.Type), e.Name, e.Hood, e.Location, strings.Join(e.Tags, "|"), e.Text, fmt.Sprint(replies[e.ID]), fmt.Sprint(s.Sample)})
+		row := []string{e.ID, e.Created, s.Code, s.Title, s.Date, s.Neighborhood, string(e.Type), e.Name, e.Hood, e.Location, strings.Join(e.Tags, "|"), e.Text, fmt.Sprint(replies[e.ID]), fmt.Sprint(s.Sample)}
+		for i := range row {
+			row[i] = csvSafe(row[i])
+		}
+		_ = cw.Write(row)
 	}
 	cw.Flush()
+}
+
+// csvSafe stops a spreadsheet from running a neighbor's text as a formula (spec 007 FR-011).
+func csvSafe(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
 }

@@ -169,3 +169,42 @@ func (a *Auth) Members(ctx context.Context, actor domain.Account) ([]domain.Acco
 	}
 	return a.Repo.List(ctx)
 }
+
+// Member is how API v2 lists board accounts: an opaque id stands in for the email in URLs,
+// so addresses never appear in paths, proxies or access logs (spec 007 FR-051).
+type Member struct {
+	ID     string `json:"id"`
+	Email  string `json:"email"`
+	Role   string `json:"role"`
+	Active bool   `json:"active"`
+}
+
+// MemberID derives the stable public id of an account.
+func MemberID(email string) string { return "m_" + hashToken(normalize(email))[:16] }
+
+// MemberList returns the board with public ids. Super admin only.
+func (a *Auth) MemberList(ctx context.Context, actor domain.Account) ([]Member, error) {
+	accounts, err := a.Members(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Member, 0, len(accounts))
+	for _, u := range accounts {
+		out = append(out, Member{ID: MemberID(u.Email), Email: u.Email, Role: u.Role, Active: u.Active})
+	}
+	return out, nil
+}
+
+// RevokeMember revokes the account behind a public member id.
+func (a *Auth) RevokeMember(ctx context.Context, actor domain.Account, id string) error {
+	list, err := a.MemberList(ctx, actor)
+	if err != nil {
+		return err
+	}
+	for _, m := range list {
+		if m.ID == id {
+			return a.Revoke(ctx, actor, m.Email)
+		}
+	}
+	return domain.ErrNotFound
+}

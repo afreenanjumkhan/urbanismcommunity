@@ -20,3 +20,6 @@ frontend/dist/
 .env*
 !.env.example
 .build-tools/
+# Playwright security suite output
+frontend/playwright-report/
+frontend/test-results/

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/starman011/urbanism/backend/internal/domain"
 )
@@ -57,10 +58,27 @@ func New(r domain.Repositories, now func() time.Time) *Services {
 
 // ---- helpers ----
 
+// clean normalizes free text before it is stored (spec 007 FR-016): invalid UTF-8 and
+// control characters other than tab and newline are removed (PostgreSQL rejects NUL),
+// and the length cap never splits a character.
 func clean(s string, max int) string {
+	s = strings.ToValidUTF8(s, "")
+	s = strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\t' {
+			return r
+		}
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, s)
 	s = strings.TrimSpace(s)
 	if len(s) > max {
-		s = s[:max]
+		cut := max
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		s = strings.TrimSpace(s[:cut])
 	}
 	return s
 }
@@ -112,6 +130,24 @@ type SessionService struct {
 
 func (s *SessionService) List(ctx context.Context) ([]domain.Session, error) {
 	return s.repo.List(ctx)
+}
+
+// Get finds a session by its id. Sessions are few, so the list is scanned.
+func (s *SessionService) Get(ctx context.Context, id string) (*domain.Session, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, domain.Invalid("session id is required")
+	}
+	all, err := s.repo.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range all {
+		if all[i].ID == id {
+			return &all[i], nil
+		}
+	}
+	return nil, domain.ErrNotFound
 }
 
 func (s *SessionService) GetByCode(ctx context.Context, code string) (*domain.Session, error) {
@@ -264,6 +300,9 @@ func (s *RecordingService) Create(ctx context.Context, clientID, mimeType string
 	if len(data) > MaxRecordingBytes {
 		return nil, domain.Invalid("recording is too large")
 	}
+	if !audioSignature(data) {
+		return nil, domain.Invalid("recording must be an audio file")
+	}
 	n, err := s.repo.CountSince(ctx, clientID, s.now().Add(-24*time.Hour))
 	if err != nil {
 		return nil, err
@@ -282,6 +321,28 @@ func (s *RecordingService) Get(ctx context.Context, id string) (*domain.Recordin
 	return s.repo.Get(ctx, id)
 }
 
+// audioSignature checks the file's leading bytes, because the declared type is chosen by
+// the sender (spec 007 FR-017). Browsers sometimes label Ogg as WebM and the reverse, so
+// any known audio container is accepted whatever the label.
+func audioSignature(b []byte) bool {
+	has := func(off int, sig string) bool { return len(b) >= off+len(sig) && string(b[off:off+len(sig)]) == sig }
+	switch {
+	case has(0, "\x1a\x45\xdf\xa3"): // WebM / Matroska
+		return true
+	case has(0, "OggS"):
+		return true
+	case has(4, "ftyp"): // MP4 / M4A / AAC in MP4
+		return true
+	case has(0, "RIFF") && has(8, "WAVE"):
+		return true
+	case has(0, "ID3"): // MP3 with tags
+		return true
+	case len(b) >= 2 && b[0] == 0xFF && (b[1]&0xE0) == 0xE0: // MPEG or ADTS AAC frame sync
+		return true
+	}
+	return false
+}
+
 // ---- Replies ----
 
 type ReplyService struct {
@@ -291,6 +352,28 @@ type ReplyService struct {
 }
 
 func (s *ReplyService) List(ctx context.Context) ([]domain.Reply, error) { return s.repo.List(ctx) }
+
+// ListForEntry returns the replies to one entry, or not found when the entry does not exist.
+func (s *ReplyService) ListForEntry(ctx context.Context, entryID string) ([]domain.Reply, error) {
+	ok, err := s.entries.Exists(ctx, entryID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, domain.ErrNotFound
+	}
+	all, err := s.repo.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []domain.Reply{}
+	for _, r := range all {
+		if r.EntryID == entryID {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
 
 func (s *ReplyService) Create(ctx context.Context, in domain.Reply) (*domain.Reply, error) {
 	in.Text = clean(in.Text, maxText)
@@ -329,6 +412,21 @@ type MaterialService struct {
 
 func (s *MaterialService) List(ctx context.Context) ([]domain.Material, error) {
 	return s.repo.List(ctx)
+}
+
+// ListForSession returns the materials filed under one session.
+func (s *MaterialService) ListForSession(ctx context.Context, sessionID string) ([]domain.Material, error) {
+	all, err := s.repo.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []domain.Material{}
+	for _, m := range all {
+		if m.SessionID == sessionID {
+			out = append(out, m)
+		}
+	}
+	return out, nil
 }
 
 func (s *MaterialService) Create(ctx context.Context, in domain.Material) (*domain.Material, error) {

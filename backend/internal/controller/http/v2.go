@@ -1,0 +1,480 @@
+package http
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/starman011/urbanism/backend/internal/domain"
+	"github.com/starman011/urbanism/backend/internal/middleware"
+	"github.com/starman011/urbanism/backend/internal/service"
+)
+
+// API versioning (spec 007 FR-051 to FR-056, docs/api/versioning.md).
+//
+// The major version is in the URL. Additive changes (new fields, new endpoints) stay in
+// the current version; anything that can break an existing client gets a new major
+// version. The previous version keeps answering, with Deprecation, Sunset and
+// successor-version headers, until its sunset date, then answers 410 Gone.
+var (
+	v1DeprecatedSince = time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	v1Sunset          = time.Date(2027, 3, 11, 0, 0, 0, 0, time.UTC)
+)
+
+// idPattern bounds every identifier taken from a URL path.
+var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// pathID reads and validates a path parameter, answering 400 when it is malformed.
+func (c *Controller) pathID(w http.ResponseWriter, r *http.Request, name string) (string, bool) {
+	v := chi.URLParam(r, name)
+	if !idPattern.MatchString(v) {
+		c.fail(w, r, domain.Invalid(name+" is malformed"))
+		return "", false
+	}
+	return v, true
+}
+
+func (c *Controller) versions(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, 200, map[string]any{
+		"current": "v2",
+		"versions": []map[string]string{
+			{"version": "v2", "status": "current", "base": "/api/v2"},
+			{"version": "v1", "status": "deprecated", "base": "/api/v1", "deprecated": v1DeprecatedSince.Format(time.RFC3339), "sunset": v1Sunset.Format(time.RFC3339)},
+		},
+		"policy": "Breaking changes get a new major version. A deprecated version answers for at least 90 days with Deprecation and Sunset headers, then returns 410 Gone.",
+	})
+}
+
+// v2Routes is the resource-oriented layout: plural nouns, one identifier type per path
+// position, children nested under their parent, no verbs or file extensions in paths.
+func (c *Controller) v2Routes(r chi.Router) {
+	r.Get("/snapshot", c.getState)
+	r.Get("/journal-posts", c.listJournal)
+	r.Get("/exports/archive", c.exportArchive)
+	r.Post("/csp-reports", c.cspReport)
+
+	r.Get("/sessions", c.listSessionsV2)
+	r.Post("/sessions", c.createSession)
+	r.Route("/sessions/{sessionId}", func(r chi.Router) {
+		r.Get("/", c.getSessionV2)
+		r.Get("/entries", c.listSessionEntries)
+		r.Post("/entries", c.createSessionEntry)
+		r.Get("/materials", c.listSessionMaterials)
+		r.Post("/materials", c.createSessionMaterial)
+		r.Get("/votes", c.tallyV2)
+		r.Put("/votes/me", c.voteV2)
+	})
+	r.Route("/entries/{entryId}", func(r chi.Router) {
+		r.Get("/replies", c.listEntryReplies)
+		r.Post("/replies", c.createEntryReply)
+		r.Put("/likes/me", c.likeV2(true))
+		r.Delete("/likes/me", c.likeV2(false))
+	})
+	r.Post("/recordings", c.createRecording)
+	r.Get("/recordings/{recordingId}", c.getRecordingV2)
+
+	r.Get("/auth/config", c.authConfig)
+	r.Post("/auth/tokens", c.createToken)
+	r.Delete("/auth/tokens/current", c.deleteToken)
+	r.Post("/auth/activations", c.activate)
+	r.Get("/me", c.me)
+	r.Get("/members", c.listMembers)
+	r.Post("/members/invitations", c.inviteMember)
+	r.Delete("/members/{memberId}", c.revokeMember)
+}
+
+// ---- sessions ----
+
+func (c *Controller) listSessionsV2(w http.ResponseWriter, r *http.Request) {
+	if code := r.URL.Query().Get("code"); code != "" {
+		s, err := c.svc.Sessions.GetByCode(r.Context(), code)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			c.fail(w, r, err)
+			return
+		}
+		out := []domain.Session{}
+		if s != nil {
+			out = append(out, *s)
+		}
+		writeJSON(w, 200, out)
+		return
+	}
+	c.listSessions(w, r)
+}
+
+func (c *Controller) session(w http.ResponseWriter, r *http.Request) (*domain.Session, bool) {
+	id, ok := c.pathID(w, r, "sessionId")
+	if !ok {
+		return nil, false
+	}
+	s, err := c.svc.Sessions.Get(r.Context(), id)
+	if err != nil {
+		c.fail(w, r, err)
+		return nil, false
+	}
+	return s, true
+}
+
+func (c *Controller) getSessionV2(w http.ResponseWriter, r *http.Request) {
+	if s, ok := c.session(w, r); ok {
+		writeJSON(w, 200, s)
+	}
+}
+
+func (c *Controller) listSessionEntries(w http.ResponseWriter, r *http.Request) {
+	s, ok := c.session(w, r)
+	if !ok {
+		return
+	}
+	v, err := c.svc.Entries.List(r.Context(), s.ID)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+// parentMatches lets a body repeat its parent id but never contradict the URL.
+func parentMatches(body *string, path string) error {
+	if *body != "" && *body != path {
+		return domain.Invalid("the body names a different parent than the URL")
+	}
+	*body = path
+	return nil
+}
+
+func (c *Controller) createSessionEntry(w http.ResponseWriter, r *http.Request) {
+	s, ok := c.session(w, r)
+	if !ok {
+		return
+	}
+	var in domain.Entry
+	if err := decode(r, &in); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	if err := parentMatches(&in.SessionID, s.ID); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	v, err := c.svc.Entries.Create(r.Context(), in)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, v)
+}
+
+func (c *Controller) listSessionMaterials(w http.ResponseWriter, r *http.Request) {
+	s, ok := c.session(w, r)
+	if !ok {
+		return
+	}
+	v, err := c.svc.Materials.ListForSession(r.Context(), s.ID)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (c *Controller) createSessionMaterial(w http.ResponseWriter, r *http.Request) {
+	s, ok := c.session(w, r)
+	if !ok {
+		return
+	}
+	var in domain.Material
+	if err := decode(r, &in); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	if err := parentMatches(&in.SessionID, s.ID); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	v, err := c.svc.Materials.Create(r.Context(), in)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, v)
+}
+
+func (c *Controller) tallyV2(w http.ResponseWriter, r *http.Request) {
+	if _, ok := c.pathID(w, r, "sessionId"); ok {
+		c.tallyFor(w, r, chi.URLParam(r, "sessionId"))
+	}
+}
+
+func (c *Controller) voteV2(w http.ResponseWriter, r *http.Request) {
+	if _, ok := c.pathID(w, r, "sessionId"); ok {
+		c.voteFor(w, r, chi.URLParam(r, "sessionId"))
+	}
+}
+
+// ---- entries ----
+
+func (c *Controller) listEntryReplies(w http.ResponseWriter, r *http.Request) {
+	id, ok := c.pathID(w, r, "entryId")
+	if !ok {
+		return
+	}
+	v, err := c.svc.Replies.ListForEntry(r.Context(), id)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (c *Controller) createEntryReply(w http.ResponseWriter, r *http.Request) {
+	id, ok := c.pathID(w, r, "entryId")
+	if !ok {
+		return
+	}
+	var in domain.Reply
+	if err := decode(r, &in); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	if err := parentMatches(&in.EntryID, id); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	v, err := c.svc.Replies.Create(r.Context(), in)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, v)
+}
+
+func (c *Controller) likeV2(on bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := c.pathID(w, r, "entryId")
+		if !ok {
+			return
+		}
+		if err := c.svc.Reactions.Set(r.Context(), middleware.ClientIDFrom(r.Context()), id, on); err != nil {
+			c.fail(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (c *Controller) getRecordingV2(w http.ResponseWriter, r *http.Request) {
+	id, ok := c.pathID(w, r, "recordingId")
+	if !ok {
+		return
+	}
+	c.serveRecording(w, r, id)
+}
+
+// ---- exports ----
+
+// exportArchive negotiates the format: ?format=csv or Accept: text/csv gives the
+// spreadsheet, anything else the full JSON archive.
+func (c *Controller) exportArchive(w http.ResponseWriter, r *http.Request) {
+	f := r.URL.Query().Get("format")
+	switch {
+	case f == "csv" || (f == "" && strings.Contains(r.Header.Get("Accept"), "text/csv")):
+		c.exportCSV(w, r)
+	case f == "" || f == "json":
+		c.exportJSON(w, r)
+	default:
+		c.fail(w, r, domain.Invalid("format must be json or csv"))
+	}
+}
+
+// ---- browser policy reports ----
+
+// cspReport accepts Content Security Policy violation reports (spec 007 FR-004, FR-005).
+// Only the directive, the blocked origin and the page path are kept; never query strings.
+func (c *Controller) cspReport(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 8<<10))
+	if err != nil || len(body) == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	var reports []map[string]any
+	var single map[string]any
+	if json.Unmarshal(body, &reports) != nil {
+		if json.Unmarshal(body, &single) == nil {
+			if inner, ok := single["csp-report"].(map[string]any); ok {
+				reports = []map[string]any{{"body": inner}}
+			}
+		}
+	}
+	for i, rep := range reports {
+		if i >= 10 {
+			break
+		}
+		b, _ := rep["body"].(map[string]any)
+		directive := firstString(b, "effectiveDirective", "effective-directive", "violated-directive")
+		c.log.Warn("csp violation", "kind", "security", "action", "csp_violation",
+			"id", middleware.RequestIDFrom(r.Context()),
+			"directive", clip(directive, 60),
+			"blocked", clip(originOnly(firstString(b, "blockedURL", "blocked-uri")), 120),
+			"page", clip(pathOnly(firstString(b, "documentURL", "document-uri")), 120))
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func firstString(m map[string]any, keys ...string) string {
+	for _, k := range keys {
+		if s, ok := m[k].(string); ok && s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func originOnly(s string) string {
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" {
+		return clip(s, 20) // keywords such as "inline" or "eval"
+	}
+	return u.Scheme + "://" + u.Host
+}
+
+func pathOnly(s string) string {
+	u, err := url.Parse(s)
+	if err != nil {
+		return ""
+	}
+	return u.Path
+}
+
+func clip(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// ---- board accounts ----
+
+func (c *Controller) authConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]bool{"enabled": c.auth.Enabled()})
+}
+
+func (c *Controller) me(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, u)
+}
+
+func (c *Controller) createToken(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := decode(r, &in); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	if c.auth == nil {
+		c.fail(w, r, service.ErrUnauthorized)
+		return
+	}
+	token, err := c.auth.Login(r.Context(), in.Email, in.Password)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"token": token})
+}
+
+// deleteToken signs out. The caller must hold a valid token; server-side revocation of the
+// token id arrives with spec 007 phase D (FR-024).
+func (c *Controller) deleteToken(w http.ResponseWriter, r *http.Request) {
+	if _, err := c.identity(r); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (c *Controller) activate(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+		Token    string `json:"token"`
+	}
+	if err := decode(r, &in); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	if c.auth == nil {
+		c.fail(w, r, service.ErrUnauthorized)
+		return
+	}
+	if err := c.auth.Activate(r.Context(), in.Email, in.Token, in.Password); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (c *Controller) listMembers(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	v, err := c.auth.MemberList(r.Context(), u)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (c *Controller) inviteMember(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	var in struct {
+		Email string `json:"email"`
+	}
+	if err = decode(r, &in); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	token, err := c.auth.Invite(r.Context(), u, in.Email)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"invitation": token, "memberId": service.MemberID(in.Email)})
+}
+
+func (c *Controller) revokeMember(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	id, ok := c.pathID(w, r, "memberId")
+	if !ok {
+		return
+	}
+	if err = c.auth.RevokeMember(r.Context(), u, id); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

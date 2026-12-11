@@ -32,7 +32,26 @@ degrade to local-only (the prototype's behavior) when the API is unreachable.
 
 ### IV. The Record Is Append-Only and Honest
 Feedback is a historical record. Sessions, entries, and replies are appended,
-never silently edited or deleted by the system. Seed content is flagged
+never silently edited or deleted by the system.
+
+**Author edits (v1.3.0).** An anonymous contributor MAY edit the text of their own
+comments on an Assembly page ("Add your voice"). An edit is never silent:
+- **Ownership.** Only the anonymous session that created a comment may edit it.
+  That session is identified by the device's anonymous client id. Without
+  persistence consent, the id lasts only for the visit, and so does the ability to edit.
+  No one else may edit another person's comment, whether another visitor, a board
+  member or the system.
+- **History kept.** Every edit is stored as a new revision. Earlier versions are
+  retained in the record and exports, never overwritten or erased.
+- **Visible.** An edited comment shows an "Edited" mark with the time of the last edit.
+- **Same rules as a new comment.** Edits pass the same validation, rate limits
+  and security checks as new comments.
+- **What stays fixed.** Recorded audio, authorship, the time of the original
+  comment, and its backing (likes) are not changed by an edit.
+
+Deleting comments is not covered by this amendment.
+
+Seed content is flagged
 `sample: true` and stays distinguishable from real contributions. Personal
 slices (bookmarks, attending, notebook) remain on-device; shared slices
 (sessions, entries, replies, votes, appreciation, material metadata) are
@@ -40,7 +59,7 @@ persisted server-side.
 
 ### V. Anonymous by Default, Minimal Data
 Public reading and contributions remain anonymous by default. Board accounts
-use email, salted password hashes, and short-lived JWTs; only admitted board
+use email, password hashes, and short-lived JWTs; only admitted board
 members and the designated super admin can create sessions. The super admin
 controls board admission and revocation. Account actions have an audit trail.
 Optional device persistence requires explicit, reversible consent. No analytics
@@ -77,4 +96,4 @@ This constitution supersedes ad-hoc practice. Amendments require a short
 rationale appended to `handoff.md` and a version bump below. Reviews check
 layering (II), prototype parity (I), and the append-only rule (IV) first.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-11-17
+**Version**: 1.3.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-11

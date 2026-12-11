@@ -56,7 +56,7 @@ func TestLocalArchiveRoundTrip(t *testing.T) {
 	}
 	auth := &service.Auth{Repo: db.Accounts(), Now: time.Now, Secret: strings.Repeat("t", 40)}
 	svc := service.New(db.Repositories(), time.Now)
-	router := NewRouter(svc, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, auth)
+	router := NewRouter(svc, slog.New(slog.NewTextHandler(io.Discard, nil)), Options{}, auth)
 	request := func(method, path, body, token string, want int) string {
 		t.Helper()
 		w := httptest.NewRecorder()

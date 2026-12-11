@@ -7,9 +7,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && node scripts/parity.mjs && vite build",
     "preview": "vite preview",
-    "test:parity": "node scripts/parity.mjs"
+    "test:parity": "node scripts/parity.mjs",
+    "test:security": "playwright test",
+    "security:gate": "npm audit --audit-level=high && npm run build && cd ../backend && go vet ./... && go test ./... && cd ../frontend && playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "typescript": "^5.9.0",
     "vite": "^7.1.0"
   }

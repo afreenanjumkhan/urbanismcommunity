@@ -1,0 +1,121 @@
+# Security gate (spec 007 FR-042, FR-043, FR-048, FR-049).
+# Runs on every push and pull request to main, and weekly for newly published advisories.
+# A deploy is allowed only from a commit where this workflow passed.
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan history for committed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+      - run: go build ./...
+      - run: go vet ./...
+      - name: Unit tests, SQL-construction guard, outbound-request guard
+        run: go test ./...
+      - name: Known vulnerabilities in Go modules and the standard library
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t urbanism-api:${{ github.sha }} backend
+      - name: Scan the API image
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: urbanism-api:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  frontend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+      - name: Dependency audit (high and critical fail)
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: Build (types, prototype parity, bundle)
+        working-directory: frontend
+        run: npm run build
+      - name: Start the API against a throwaway database
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+          PORT: "58150"
+          LISTEN_HOST: 127.0.0.1
+          ALLOWED_ORIGINS: http://127.0.0.1:5175
+        run: |
+          go build -o /tmp/api ./cmd/server
+          /tmp/api > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:58150/healthz && break; sleep 1; done
+      - name: Start the website against it
+        working-directory: frontend
+        env:
+          VITE_API_URL: http://127.0.0.1:58150
+        run: |
+          npx vite --host 127.0.0.1 --port 5175 --strictPort > /tmp/site.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:5175/ > /dev/null && break; sleep 1; done
+      - name: Install the test browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Playwright security suite
+        working-directory: frontend
+        env:
+          PW_CHANNEL: chromium
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-report
+          path: frontend/playwright-report
+          retention-days: 30

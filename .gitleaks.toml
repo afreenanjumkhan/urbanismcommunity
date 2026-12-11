@@ -1,0 +1,11 @@
+# Secret scanning (spec 007 FR-042). Extends the default rules.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Example environment files and test fixtures hold placeholders only"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''_test\.go$''',
+  '''frontend/tests/''',
+]

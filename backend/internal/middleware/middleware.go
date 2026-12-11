@@ -25,10 +25,13 @@ const ClientHeader = "X-Client-Id"
 
 var clientIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
 
+// requestIDPattern limits caller-supplied trace ids so they cannot inject text into logs.
+var requestIDPattern = regexp.MustCompile(`^[A-Za-z0-9-]{8,64}$`)
+
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-Request-Id")
-		if id == "" {
+		if !requestIDPattern.MatchString(id) {
 			var b [8]byte
 			_, _ = rand.Read(b[:])
 			id = hex.EncodeToString(b[:])
@@ -96,9 +99,9 @@ func Recover(log *slog.Logger) func(http.Handler) http.Handler {
 func CORS(origins []string) func(http.Handler) http.Handler {
 	return cors.Handler(cors.Options{
 		AllowedOrigins:   origins,
-		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Content-Type", "Authorization", ClientHeader, "X-Request-Id"},
-		ExposedHeaders:   []string{"X-Request-Id"},
+		ExposedHeaders:   []string{"X-Request-Id", "API-Version", "Deprecation", "Sunset", "Link", "Retry-After", "Location"},
 		AllowCredentials: false,
 		MaxAge:           300,
 	})
@@ -109,7 +112,7 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 func BodyLimit(n int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodPost && r.URL.Path == "/api/v1/recordings" {
+			if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/recordings" || r.URL.Path == "/api/v2/recordings") {
 				next.ServeHTTP(w, r)
 				return
 			}

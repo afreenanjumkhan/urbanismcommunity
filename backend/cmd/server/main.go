@@ -50,7 +50,7 @@ func main() {
 	}
 	srv := &http.Server{
 		Addr:              os.Getenv("LISTEN_HOST") + ":" + cfg.Port,
-		Handler:           ctrl.NewRouter(svc, log, cfg.AllowedOrigins, auth),
+		Handler:           ctrl.NewRouter(svc, log, ctrl.Options{Origins: cfg.AllowedOrigins, Production: cfg.Production(), TrustedProxyHeader: cfg.TrustedProxyHeader}, auth),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

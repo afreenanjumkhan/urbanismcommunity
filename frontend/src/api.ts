@@ -3,6 +3,9 @@ import { authorization } from './auth';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") ?? "";
 const CLIENT_KEY = "aia-field-notes-client";
+/** API major version this client speaks (see docs/api/versioning.md). */
+export const API_ROOT = `${BASE}/api/v2`;
+const seg = encodeURIComponent;
 
 export function clientId(): string {
   let id = localStorage.getItem(CLIENT_KEY);
@@ -17,7 +20,7 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetch(`${BASE}/api/v1${path}`, {
+    const res = await fetch(`${API_ROOT}${path}`, {
       method,
       headers: { "Content-Type": "application/json", "X-Client-Id": clientId(), ...authorization() },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -32,15 +35,15 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
 
 export const api = {
   enabled: BASE !== "",
-  journal: () => call<{id:string; sessionCode?:string; title:string; author:string; body:string[]}[]>("GET", "/journal"),
-  state: () => call<ServerState>("GET", "/state"),
-  entries: (sessionId: string) => call<Entry[]>("GET", "/entries?session="+encodeURIComponent(sessionId)),
+  journal: () => call<{id:string; sessionCode?:string; title:string; author:string; body:string[]}[]>("GET", "/journal-posts"),
+  state: () => call<ServerState>("GET", "/snapshot"),
+  entries: (sessionId: string) => call<Entry[]>("GET", `/sessions/${seg(sessionId)}/entries`),
   createSession: (s: Session) => call<Session>("POST", "/sessions", s),
-  createEntry: (e: Entry) => call<Entry>("POST", "/entries", e),
-  createReply: (r: Reply) => call<Reply>("POST", "/replies", r),
-  createMaterial: (m: Material) => call<Material>("POST", "/materials", m),
-  vote: (sessionId: string, option: number) => call<void>("PUT", `/sessions/${sessionId}/vote`, { option }),
-  like: (entryId: string, on: boolean) => call<void>(on ? "PUT" : "DELETE", `/entries/${entryId}/like`),
+  createEntry: (e: Entry) => call<Entry>("POST", `/sessions/${seg(e.sessionId)}/entries`, e),
+  createReply: (r: Reply) => call<Reply>("POST", `/entries/${seg(r.entryId)}/replies`, r),
+  createMaterial: (m: Material) => call<Material>("POST", `/sessions/${seg(m.sessionId)}/materials`, m),
+  vote: (sessionId: string, option: number) => call<void>("PUT", `/sessions/${seg(sessionId)}/votes/me`, { option }),
+  like: (entryId: string, on: boolean) => call<void>(on ? "PUT" : "DELETE", `/entries/${seg(entryId)}/likes/me`),
 };
 
 // Spec 006: voice-note recordings are kept with the assembly record so anyone can replay them.
@@ -52,7 +55,7 @@ export async function uploadRecording(audio: Blob): Promise<string> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 60000);
   try {
-    const res = await fetch(`${BASE}/api/v1/recordings`, {
+    const res = await fetch(`${API_ROOT}/recordings`, {
       method: "POST",
       headers: { "Content-Type": audio.type || "audio/webm", "X-Client-Id": clientId() },
       body: audio,
@@ -69,5 +72,5 @@ export async function uploadRecording(audio: Blob): Promise<string> {
 
 /** Playback address for a stored recording; empty for local-only media keys. */
 export function recordingURL(id?: string): string {
-  return api.enabled && id && RECORDING_ID.test(id) ? `${BASE}/api/v1/recordings/${id}` : "";
+  return api.enabled && id && RECORDING_ID.test(id) ? `${API_ROOT}/recordings/${id}` : "";
 }

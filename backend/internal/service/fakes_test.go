@@ -220,13 +220,13 @@ func (a journalAdapter) List(ctx context.Context) ([]domain.JournalPost, error) 
 
 func (m *memRepos) all() domain.Repositories {
 	return domain.Repositories{
-		Sessions:  m,
-		Entries:   entryAdapter{m},
-		Replies:   replyAdapter{m},
-		Materials: materialAdapter{m},
-		Votes:     m,
-		Reactions: reactionAdapter{m},
-		Journal:   journalAdapter{m},
+		Sessions:   m,
+		Entries:    entryAdapter{m},
+		Replies:    replyAdapter{m},
+		Materials:  materialAdapter{m},
+		Votes:      m,
+		Reactions:  reactionAdapter{m},
+		Journal:    journalAdapter{m},
 		Recordings: recordingAdapter{m},
 	}
 }

@@ -386,3 +386,77 @@ Deployed commit a4d74e4 from a clean clone to the Vercel project urbanism (dpl_j
 ## 2026-12-05 | Projector preview: QR code and voices (spec 006, not pushed)
 
 Redesigned /project for the room: question, posters, an Add your voice QR code for aiabrooklynurbanism.com/join, and the Midwood comments and field notes, three at a time, sliding along every eight seconds. Revised after review: quieter layout, controls that hide when idle, the live map in place of the posters (pins for the notes on screen light up), and a Present on a screen button on the Live board. /join opens Assembly 001 with Add your voice highlighted. Local preview only: http://127.0.0.1:5174/project?sample shows labelled sample notes, because the local database still fails. Checked 1920×1080, 1366×768 and 1280×720 fit without scrolling, the QR code decodes at all three, the strip moves and pauses, a new note joins the loop, the empty state, reduced motion and /join on a phone. Build and parity passed. Not committed or pushed. The QR code only works once /join is deployed. Follow-up: card details pinned to the bottom of each card, join address on one line, and the Live board (/board) now is the presentation view; /project redirects there, Exit goes to the Assembly 001 folder, phones show one voice at a time. A Home button sits with the board controls. Room poll (spec 006): entries now carry a server-counted likes field (backend change, needs a Railway deploy); the board alternates map and poll every 20 s, poll ranks the five most appreciated voices with moving bars. go build/vet/test passed with a portable Go 1.27.4; repository SQL not run against a database locally. Checked 390, 1280 and 1920 wide. Later the same day: session poll became the room poll (ballot cards in the conversation style); board poll shares the map frame; venue links show the full Cortelyou library address with Google Maps; voice recordings are stored on the server (migration 0005) and play back for everyone. Found and fixed: every voice note had been rejected by the API (unknown duration field). Tested against a real Postgres via PGlite in the scratchpad (stack.sh) with a second preview on :5175. Railway has not redeployed since migration 0004, so production still shows the old venue.
+
+## 2026-12-11 | Spec 007 security hardening planned (not implemented)
+
+The owner set security rules in six groups: spec-kit planning; network and browser; application security; authentication; API and database; infrastructure. Wrote specs/007-security-hardening/spec.md (50 requirements, 6 user stories, baseline audit), plan.md (research decisions, data model, contracts, phases A–H) and tasks.md (about 70 tasks), plus a quality checklist. Main findings from the audit:
+- Passwords already use PBKDF2 at 600k iterations.
+- The board token is kept in memory only.
+- CORS is an allow-list.
+- The server makes no outbound fetches.
+- The site has no CSP or security headers.
+- The login rate limiter sees the Railway proxy IP, so every visitor shares one bucket.
+- There is no general rate limit, no security-event log or IP anonymisation, and the app uses a single database role.
+- There is no WAF on the API, no encrypted off-site backups, and no CI scanning or security test gate.
+
+MFA is on hold until Google sign-in. Owner decisions are needed for the API custom domain and edge provider (Cloudflare proposed), the backup store, and the log service. A constitution amendment to v1.3.0 is planned in task T102. No code changed and no commit was made.
+
+## 2026-12-11 | Constitution v1.3.0: anonymous authors may edit their own comments
+
+At the owner's request, Principle IV now lets an anonymous contributor edit the text of their own comments under Add your voice on an Assembly page. To keep the record honest, the amendment requires:
+- Only the device id that created a comment can edit it, and only while that id lasts. Without storage consent, that means the same visit.
+- Every edit is kept as a new revision; earlier text is never overwritten.
+- An edited comment shows an "Edited" mark with the time.
+- Edits get the same validation and rate limits as new comments.
+- Recorded audio, the author, the original time and the likes do not change.
+
+Rationale: neighbors asked to correct what they wrote, and keeping revisions preserves the append-only intent. Deleting comments is not included. Spec 007 was aligned: FR-040 now allows the revision path, and FR-040a was added; the planned security amendment moves to v1.4.0. The feature itself is not built yet and needs its own spec (008).
+
+## 2026-12-11 | Spec 007 phases A–C and API v2 (not pushed)
+
+At the owner's request, the API now follows REST URL conventions with proper versioning.
+
+**API v2**
+- `/api/v2` is a resource-oriented layout: plural nouns, one identifier type per path position, children nested under their parent, `me` for the caller's own like and vote, actions modelled as resources, formats negotiated instead of `.csv`, and opaque member ids so emails never appear in URLs.
+- `/api/v1` stays until 2027-03-11. It sends `Deprecation`, `Sunset` and a successor `Link`, then answers 410.
+- `GET /api/versions` lists the versions. The policy is in docs/api/versioning.md.
+- The website client now uses v2.
+
+**Security**
+- API security headers on every answer, with HSTS in production.
+- Website headers in vercel.json. The CSP is report-only, with reports going to `POST /api/v2/csp-reports`.
+- Rate limits per device and per address, replacing the login limiter, which saw only Railway's proxy address.
+- The client IP is read only from the trusted proxy header (production default: right-most `X-Forwarded-For`).
+- The cross-site write check (OriginGuard).
+- Production refuses to start with a wildcard or `http` entry in `ALLOWED_ORIGINS`.
+- Caller-supplied request ids are sanitised.
+- Recordings are checked by their bytes, not their declared type.
+- CSV export cells are guarded against spreadsheet formulas.
+- Build-time guards: no SQL built from strings, and no outbound HTTP.
+
+**Bug found by the new suite and fixed:** a NUL byte in a comment returned 500 (PostgreSQL rejects it), and the text cap could split a multi-byte character. The text cleaner now strips control characters and cuts only between characters.
+
+**CI and tooling:** `.github/workflows/security.yml` (gitleaks, go test, govulncheck, Trivy, npm audit, build, Playwright suite against Postgres), Dependabot, `.gitleaks.toml`, and `.mcp.json` (Playwright MCP). New npm scripts: `test:security` and `security:gate`.
+
+**Verified locally:**
+- `go build`, `go vet` and `go test` pass.
+- The frontend build (types, parity) passes.
+- Playwright against PGlite and the API on 58150 with the site on 5175: 17 passed, 2 skipped (live-site checks).
+- `npm audit`: 0 vulnerabilities.
+- The real pages call only v2 (snapshot, journal-posts, nested entry create 201) with no page errors.
+
+**Not run locally:**
+- `govulncheck`: the trimmed portable Go has no `go/types`.
+- gitleaks: not installed.
+
+Both run in CI.
+
+**Deploy order:** Railway (API) first, then Vercel.
+
+## Checkpoint 2026-12-11: production redeploy (API v2 + Midwood restore)
+- Railway CLI signed in; `railway up --service urbanism --environment production --ci` from the repo root (service root dir is `backend/`). API v2, security headers and v1 Deprecation/Sunset headers live.
+- Production had lost session FN4A2F37D, so the Assembly frame showed "not found". Added idempotent `0006_midwood_restore.sql`; session is live again. (Spec 007's planned security migration becomes 0007.)
+- Vercel production redeployed with the v2 client and Report-Only CSP; live Assembly frame verified in Edge ("Add your voice" visible).
+- Uncommitted: all spec 007 work plus 0006 migration. Not pushed to GitHub yet.
+- Open: AUTH_JWT_SECRET not set on Railway (board sign-in disabled). Photo notes store only the caption, not the image — propose spec 008 (photo uploads with EXIF stripping, live-board preview, author edits).
+- Fix (same day): site `X-Frame-Options: DENY` / `frame-ancestors 'none'` blocked the same-origin session frame on the Assembly page (no "Add your voice", discussion dead). Changed to SAMEORIGIN / 'self' in frontend/vercel.json and site-headers test; redeployed; verified live in Edge that the frame loads and the composer opens (text / photo / voice).

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/starman011/urbanism/backend/internal/domain"
 )
@@ -213,12 +214,15 @@ func TestRecordings(t *testing.T) {
 	if err != nil || rec.MimeType != "audio/webm" || !strings.HasPrefix(rec.ID, "r_") {
 		t.Fatalf("create: %v %+v", err, rec)
 	}
+	_, err = svc.Recordings.Create(ctx, "dev1", "audio/webm", []byte("<html><script>alert(1)</script>"))
+	wantValidation(t, err, "audio")
+	m4a := []byte("\x00\x00\x00\x18ftypM4A \x00\x00\x00\x00")
 	for i := 1; i < maxRecordingsPerDay; i++ {
-		if _, err := svc.Recordings.Create(ctx, "dev1", "audio/mp4", []byte("a")); err != nil {
+		if _, err := svc.Recordings.Create(ctx, "dev1", "audio/mp4", m4a); err != nil {
 			t.Fatal(err)
 		}
 	}
-	_, err = svc.Recordings.Create(ctx, "dev1", "audio/mp4", []byte("a"))
+	_, err = svc.Recordings.Create(ctx, "dev1", "audio/mp4", m4a)
 	wantValidation(t, err, "too many")
 
 	voice, _ := svc.Entries.Create(ctx, domain.Entry{SessionID: "s1", Type: domain.EntryVoice, Text: "summary", MediaID: rec.ID, Duration: 42})
@@ -232,5 +236,21 @@ func TestRecordings(t *testing.T) {
 	unknown, _ := svc.Entries.Create(ctx, domain.Entry{SessionID: "s1", Type: domain.EntryVoice, Text: "x", MediaID: "local-key"})
 	if text.MediaID != "" || unknown.MediaID != "" {
 		t.Fatalf("media kept where it should be dropped: %q %q", text.MediaID, unknown.MediaID)
+	}
+}
+
+func TestCleanText(t *testing.T) {
+	if got := clean("a\x00b\x1bc\n\td", 100); got != "abc\n\td" {
+		t.Fatalf("control characters kept: %q", got)
+	}
+	if got := clean("ok\xff\xfe", 100); got != "ok" {
+		t.Fatalf("invalid UTF-8 kept: %q", got)
+	}
+	// "é" is two bytes; a cap that lands inside it must not split it.
+	if got := clean("aé", 2); got != "a" || !utf8.ValidString(got) {
+		t.Fatalf("split rune: %q", got)
+	}
+	if got := clean(strings.Repeat("🙂", 10), 7); !utf8.ValidString(got) || got != "🙂" {
+		t.Fatalf("emoji cap: %q", got)
 	}
 }

@@ -4,11 +4,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/starman011/urbanism/backend/internal/domain"
 	"github.com/starman011/urbanism/backend/internal/service"
-	"net"
+
 	"net/http"
 	"strings"
-	"sync"
-	"time"
 )
 
 func (c *Controller) identity(r *http.Request) (domain.Account, error) {
@@ -29,7 +27,7 @@ func (c *Controller) authRoutes(r chi.Router) {
 		}
 		writeJSON(w, 200, u)
 	})
-	r.With(authRateLimit).Post("/auth/login", func(w http.ResponseWriter, r *http.Request) {
+	r.Post("/auth/login", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Email    string `json:"email"`
 			Password string `json:"password"`
@@ -50,7 +48,7 @@ func (c *Controller) authRoutes(r chi.Router) {
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, 200, map[string]string{"token": token})
 	})
-	r.With(authRateLimit).Post("/auth/activate", func(w http.ResponseWriter, r *http.Request) {
+	r.Post("/auth/activate", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Email    string `json:"email"`
 			Password string `json:"password"`
@@ -120,47 +118,5 @@ func (c *Controller) authRoutes(r chi.Router) {
 			return
 		}
 		w.WriteHeader(204)
-	})
-}
-
-// Per-process limiter deliberately does not trust client-supplied forwarded headers.
-// Deploy an edge limiter too when scaling across instances.
-var attempts = struct {
-	sync.Mutex
-	entries map[string]struct {
-		count int
-		until time.Time
-	}
-}{entries: make(map[string]struct {
-	count int
-	until time.Time
-})}
-
-func authRateLimit(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host, _, _ := net.SplitHostPort(r.RemoteAddr)
-		now := time.Now()
-		attempts.Lock()
-		for k, v := range attempts.entries {
-			if now.After(v.until) {
-				delete(attempts.entries, k)
-			}
-		}
-		v := attempts.entries[host]
-		if v.until.IsZero() {
-			v.until = now.Add(time.Minute)
-		}
-		v.count++
-		allowed := v.count <= 10 && len(attempts.entries) < 10000
-		if allowed {
-			attempts.entries[host] = v
-		}
-		attempts.Unlock()
-		if !allowed {
-			w.Header().Set("Retry-After", "60")
-			writeJSON(w, 429, map[string]string{"error": "Too many attempts. Try again in a minute."})
-			return
-		}
-		next.ServeHTTP(w, r)
 	})
 }

@@ -46,11 +46,31 @@ cd frontend && cp .env.example .env && npm install && npm run dev   # :5173
 `cd backend && go build ./... && go vet ./... && go test ./...`
 `cd frontend && npm run build`
 
-## API (v1)
-`GET /healthz` · `GET /state` · `GET|POST /sessions` · `GET /sessions/{code}` ·
-`PUT /sessions/{id}/vote` · `GET /sessions/{id}/tally` · `GET|POST /entries` ·
-`PUT|DELETE /entries/{id}/like` · `GET|POST /replies` · `GET|POST /materials` · `GET /journal`
-Header `X-Client-Id` (8–64 `[A-Za-z0-9_-]`) scopes votes/likes.
+## API (v2 current, v1 deprecated until 2027-03-11)
+Conventions, versioning policy and the full route table: `docs/api/versioning.md`.
+
+Breaking changes need a new `/api/vN`. Deploy the API before the website.
+
+Core v2 routes:
+- `GET /snapshot`
+- `GET /sessions?code=`
+- `GET|POST /sessions/{sessionId}/entries`
+- `GET|POST /entries/{entryId}/replies`
+- `PUT|DELETE /entries/{entryId}/likes/me`
+- `PUT /sessions/{sessionId}/votes/me`
+- `POST /auth/tokens`
+- `GET /members`, which uses opaque ids and never emails in paths
+
+Header `X-Client-Id` (8–64 `[A-Za-z0-9_-]`) scopes votes and likes.
+
+## Security (spec 007)
+Before any push, run `cd frontend && npm run security:gate`. It needs the local API and preview running (see `playwright.config.ts`).
+
+CI repeats the gate in `.github/workflows/security.yml`.
+
+Playwright MCP is configured in `.mcp.json` for driving the same flows interactively.
+
+Never run the write tests against production.
 
 ## Deploy
 - Railway: service from `backend/` (Dockerfile). Env: `DATABASE_URL`, `APP_ENV=production`,
