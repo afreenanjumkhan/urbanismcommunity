@@ -1420,12 +1420,115 @@
       for(const d of days){const tr=el('tr');for(const v of [d.day,String(d.visitSessions),String(d.devices),String(d.requests)])tr.append(el('td',v));t.append(tr);}
       const w2=el('div',null,'security-log-wrap');w2.append(el('h3','Anonymous visits, last 30 days'),t);c.append(w2);}
   }
+  // Session creation (spec 002): where, what and when, with neighborhood geo tags and a pin map
+  // instead of typed coordinates. Built with DOM calls; tiles come from the OpenStreetMap server the
+  // CSP already allows.
+  const iconPaths={pin:'M12 21s-6.5-6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',search:'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',title:'M5 6h14M12 6v13M9 19h6',calendar:'M4 6.5h16V20H4zM4 10.5h16M8 3.5v5M16 3.5v5',venue:'M3.5 20V9.5L12 4l8.5 5.5V20M9.5 20v-5.5h5V20M2 20h20',purpose:'M4 5h16v11H10l-6 4.5z',folder:'M3 6.5h6.5l2 2.5H21v10.5H3z',tag:'M3.5 12.5V3.5h9l8.5 8.5-9 9zM8 8h.01',plus:'M12 5v14M5 12h14',minus:'M5 12h14',info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01'};
+  function uiIcon(name,cls='ui-icon'){
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class',cls);
+    p.setAttribute('d',iconPaths[name]);svg.append(p);return svg;
+  }
+  // Approximate neighborhood centres; the pin can be moved on the map afterwards.
+  const brooklynTags=[['Bay Ridge',40.6262,-74.0300],['Bedford-Stuyvesant',40.6872,-73.9418],['Bensonhurst',40.6047,-73.9937],['Boerum Hill',40.6848,-73.9840],['Borough Park',40.6331,-73.9969],['Brighton Beach',40.5776,-73.9614],['Brooklyn Heights',40.6959,-73.9936],['Brownsville',40.6618,-73.9118],['Bushwick',40.6944,-73.9213],['Canarsie',40.6402,-73.9060],['Carroll Gardens',40.6795,-73.9991],['Clinton Hill',40.6897,-73.9661],['Cobble Hill',40.6865,-73.9962],['Coney Island',40.5755,-73.9707],['Crown Heights',40.6694,-73.9422],['Cypress Hills',40.6826,-73.8738],['Ditmas Park',40.6409,-73.9614],['Downtown Brooklyn',40.6928,-73.9857],['DUMBO',40.7033,-73.9881],['Dyker Heights',40.6215,-74.0095],['East Flatbush',40.6531,-73.9300],['East New York',40.6663,-73.8826],['Flatbush',40.6409,-73.9575],['Flatlands',40.6232,-73.9324],['Fort Greene',40.6888,-73.9764],['Gowanus',40.6733,-73.9903],['Gravesend',40.5976,-73.9750],['Greenpoint',40.7300,-73.9540],['Kensington',40.6393,-73.9727],['Marine Park',40.6096,-73.9289],['Midwood',40.6204,-73.9600],['Mill Basin',40.6085,-73.9110],['Park Slope',40.6710,-73.9814],['Prospect Heights',40.6775,-73.9692],['Prospect Lefferts Gardens',40.6590,-73.9518],['Red Hook',40.6755,-74.0100],['Sheepshead Bay',40.5865,-73.9440],['Sunset Park',40.6455,-74.0124],['Williamsburg',40.7081,-73.9571],['Windsor Terrace',40.6538,-73.9757]];
+  function pinMap(onChange){
+    const T=256,H=250,tx=(lon,n)=>(lon+180)/360*n,ty=(lat,n)=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n;
+    const lonOf=(x,n)=>x/n*360-180,latOf=(y,n)=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
+    const view={lat:40.6501,lon:-73.9496,zoom:12},state={pin:null};
+    const box=el('div',null,'pin-map'),tiles=el('div',null,'pin-map-tiles'),marker=el('div',null,'pin-map-marker');
+    box.tabIndex=0;box.setAttribute('role','application');box.setAttribute('aria-label','Session map. Click to place the pin; arrow keys move it once placed.');
+    marker.append(uiIcon('pin','pin-map-icon'));marker.hidden=true;
+    const zoom=el('div',null,'pin-map-zoom');
+    for(const [name,d,label] of [['plus',1,'Zoom in'],['minus',-1,'Zoom out']]){const b=el('button');b.type='button';b.setAttribute('aria-label',label);b.append(uiIcon(name));
+      b.onclick=e=>{e.stopPropagation();view.zoom=Math.max(11,Math.min(18,view.zoom+d));if(state.pin){view.lat=state.pin[0];view.lon=state.pin[1];}draw();};zoom.append(b);}
+    const credit=el('small',null,'pin-map-credit'),a=el('a','OpenStreetMap contributors');a.href='https://www.openstreetmap.org/copyright';credit.append('© ',a);
+    box.append(tiles,marker,zoom,credit);
+    function draw(){
+      const W=box.clientWidth||560,n=2**view.zoom,fx=tx(view.lon,n),fy=ty(view.lat,n);
+      const imgs=[];
+      for(let x=Math.floor(fx-W/2/T);x<=Math.floor(fx+W/2/T);x++)for(let y=Math.floor(fy-H/2/T);y<=Math.floor(fy+H/2/T);y++){
+        if(y<0||y>=n)continue;const img=document.createElement('img');img.alt='';img.draggable=false;
+        img.src='https://tile.openstreetmap.org/'+view.zoom+'/'+(((x%n)+n)%n)+'/'+y+'.png';
+        img.style.left=(W/2+(x-fx)*T)+'px';img.style.top=(H/2+(y-fy)*T)+'px';imgs.push(img);
+      }
+      tiles.replaceChildren(...imgs);
+      marker.hidden=!state.pin;
+      if(state.pin){marker.style.left=(W/2+(tx(state.pin[1],n)-fx)*T)+'px';marker.style.top=(H/2+(ty(state.pin[0],n)-fy)*T)+'px';}
+    }
+    const place=(lat,lon,recentre,zoomTo)=>{state.pin=[+lat.toFixed(6),+lon.toFixed(6)];if(recentre){view.lat=lat;view.lon=lon;}if(zoomTo)view.zoom=zoomTo;draw();onChange(state.pin);};
+    const fromPixel=(px,py)=>{const W=box.clientWidth,n=2**view.zoom;return [latOf(ty(view.lat,n)+(py-H/2)/T,n),lonOf(tx(view.lon,n)+(px-W/2)/T,n)];};
+    box.addEventListener('click',e=>{if(e.target.closest('button,a'))return;const r=box.getBoundingClientRect();const [lat,lon]=fromPixel(e.clientX-r.left,e.clientY-r.top);place(lat,lon,false);});
+    box.addEventListener('keydown',e=>{const d={ArrowUp:[0,-12],ArrowDown:[0,12],ArrowLeft:[-12,0],ArrowRight:[12,0]}[e.key];if(!d||!state.pin)return;e.preventDefault();
+      const n=2**view.zoom,px=box.clientWidth/2+(tx(state.pin[1],n)-tx(view.lon,n))*T+d[0],py=H/2+(ty(state.pin[0],n)-ty(view.lat,n))*T+d[1];const [lat,lon]=fromPixel(px,py);place(lat,lon,false);});
+    return {box,draw,place,get pin(){return state.pin;}};
+  }
+  function field(labelText,iconName,control,hint){
+    const label=el('label',null,'field'),head=el('span',null,'field-label');head.append(uiIcon(iconName),labelText);label.append(head);
+    if(hint)label.append(el('span',hint,'field-hint'));
+    label.append(control);return label;
+  }
+  function section(num,title,iconName){
+    const fs=el('fieldset',null,'create-step'),lg=el('legend');lg.append(el('span',String(num),'step-num'),uiIcon(iconName),title);fs.append(lg);return fs;
+  }
+  function createSessionDialog(){
+    const dlg=deskDialog('Create New Session');dlg.classList.add('create-dialog');
+    dlg.append(el('p','Open a folder for a gathering. Tag where it happens, say what it is about, and add when and where people meet.','create-intro'));
+    const form=el('form');
+    const input=(name,type='text',max=120,placeholder='')=>{const i=el('input');i.name=name;i.type=type;i.required=true;if(type!=='date')i.maxLength=max;if(placeholder)i.placeholder=placeholder;return i;};
+
+    const where=section(1,'Where is it?','pin');
+    const hood=input('neighborhood','text',120,'Search neighborhoods or type a place');hood.autocomplete='off';
+    const searchWrap=el('div',null,'input-with-icon');searchWrap.append(uiIcon('search'),hood);
+    where.append(field('Neighborhood or location','tag',searchWrap,'Pick a geo tag below, or type your own place and click the map.'));
+    const chips=el('div',null,'geo-tags');chips.setAttribute('role','group');chips.setAttribute('aria-label','Brooklyn neighborhood tags');
+    const status=el('p',null,'pin-status');status.setAttribute('aria-live','polite');
+    let chosen=null;
+    const map=pinMap(pin=>{status.replaceChildren(uiIcon('pin'),el('span','Pin set'+(chosen?' in '+chosen:'')+'. Click the map to move it.'));status.classList.add('set');});
+    status.append(uiIcon('info'),el('span','No pin yet. Choose a tag or click the map.'));
+    const chipButtons=brooklynTags.map(([name,lat,lon])=>{const b=el('button',null,'geo-tag');b.type='button';b.setAttribute('aria-pressed','false');b.append(uiIcon('pin'),name);
+      b.onclick=()=>{chipButtons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));chosen=name;hood.value=name;map.place(lat,lon,true,15);};b.dataset.name=name.toLowerCase();return b;});
+    chips.append(...chipButtons);
+    hood.addEventListener('input',()=>{const q=hood.value.trim().toLowerCase();let shown=0;
+      for(const b of chipButtons){const show=!q||b.dataset.name.includes(q)||b.getAttribute('aria-pressed')==='true';b.hidden=!show;if(show)shown++;}
+      if(chosen&&hood.value!==chosen){chosen=null;chipButtons.forEach(x=>x.setAttribute('aria-pressed','false'));}
+      chips.dataset.empty=shown?'':'No matching tag. Keep your place name and click the map to set the pin.';});
+    where.append(chips,map.box,status);
+
+    const what=section(2,'What is it about?','title');
+    const desc=el('textarea');desc.name='desc';desc.maxLength=2000;desc.required=true;desc.rows=4;desc.placeholder='The question or place the session explores, and what neighbors can bring.';
+    const count=el('span','0 / 2000','char-count');desc.addEventListener('input',()=>{count.textContent=desc.value.length+' / 2000';});
+    const descField=field('Session purpose','purpose',desc);descField.append(count);
+    what.append(field('Session title','title',input('title','text',120,'e.g. Avenue J at street level')),descField);
+
+    const when=section(3,'When and where do people meet?','calendar');
+    const row=el('div',null,'field-row');
+    row.append(field('Session date','calendar',input('date','date')),field('Meeting place','venue',input('place','text',120,'Venue or address, or "To be announced"')));
+    when.append(row);
+
+    const submit=el('button',null,'primary create-submit');submit.append(uiIcon('folder'),'Create session folder');
+    const out=el('output');out.setAttribute('role','status');
+    form.append(where,what,when,submit);dlg.append(form,out);
+    requestAnimationFrame(()=>map.draw());
+    form.onsubmit=async e=>{
+      e.preventDefault();out.textContent='';
+      if(!map.pin){out.textContent='Place the session on the map: choose a neighborhood tag or click the map.';map.box.focus();return;}
+      submit.disabled=true;
+      const data=Object.fromEntries(new FormData(form));
+      try{
+        boardMember=await window.boroughAPI.me();
+        if(!canCreate())throw new Error('Your committee access has expired. Sign in again.');
+        const id=crypto.randomUUID();
+        const session=await window.boroughAPI.createSession({...data,mapLatitude:map.pin[0],mapLongitude:map.pin[1],id,code:'FN'+id.slice(0,8).toUpperCase(),endDate:data.date,tags:[],notes:[],options:[],art:'blocks',poll:''});
+        registry.set(session.code,session);dlg.close();location.hash='/sessions/'+encodeURIComponent(session.code);
+      }catch(error){out.textContent=error.message;}finally{submit.disabled=false;}
+    };
+  }
   function committeeDialog(create,activate=false){
+    if(create)return createSessionDialog();
     const dlg=document.createElement('dialog');dlg.className='desk-dialog';dlg.setAttribute('aria-labelledby','desk-heading');
     const input=(name,label,type='text',max=120)=>'<label>'+label+'<input name="'+name+'" type="'+type+'" required maxlength="'+max+'" '+(type==='email'?'autocomplete="username"':type==='password'?'autocomplete="current-password"':'')+'></label>';
-    dlg.innerHTML='<button class="dialog-close" aria-label="Close committee desk">×</button><div class="kicker">B// COMMITTEE DESK</div><h2 id="desk-heading">'+(create?'Create New Session':activate?'Activate committee account':'Committee sign-in')+'</h2>'+
-      (create?'<p>Open a folder for a gathering in a specific neighborhood.</p><form>'+input('neighborhood','Neighborhood or location')+input('title','Session title')+input('date','Session date','date')+input('place','Meeting place or venue status')+'<label>Map center latitude<input type="number" name="mapLatitude" min="-84" max="84" step="any" required></label><label>Map center longitude<input type="number" name="mapLongitude" min="-179" max="179" step="any" required></label><label>Session purpose<textarea name="desc" maxlength="2000" required></textarea></label><button class="primary">Create session folder</button></form>':
-      '<p>Use your activated committee account. A board invitation is required for access.</p>'+(connected()?'<form>'+input('email','Committee email','email')+(activate?input('token','Private invitation or owner setup code','password',160):'')+input('password',activate?'Choose a password (at least 12 characters)':'Password','password',128)+'<button class="primary">'+(activate?'Activate account':'Sign in')+'</button></form>'+(activate?'':'<div class="desk-alt"><p class="desk-alt-title">New to the committee desk?</p><button class="desk-alt-link activation-link" type="button"><strong>Activate an invited account</strong><span>You have a code from the super admin</span><b aria-hidden="true">→</b></button><button class="desk-alt-link request-link" type="button"><strong>Request committee access</strong><span>Ask the super admin to add you to the board</span><b aria-hidden="true">→</b></button></div>'):'<p class="offline-message">This local preview has no committee account service connected. Sign-in and session creation require the committee API.</p>'))+'<output role="status"></output>';
+    dlg.innerHTML='<button class="dialog-close" aria-label="Close committee desk">×</button><div class="kicker">B// COMMITTEE DESK</div><h2 id="desk-heading">'+(activate?'Activate committee account':'Committee sign-in')+'</h2>'+
+      '<p>Use your activated committee account. A board invitation is required for access.</p>'+(connected()?'<form>'+input('email','Committee email','email')+(activate?input('token','Private invitation or owner setup code','password',160):'')+input('password',activate?'Choose a password (at least 12 characters)':'Password','password',128)+'<button class="primary">'+(activate?'Activate account':'Sign in')+'</button></form>'+(activate?'':'<div class="desk-alt"><p class="desk-alt-title">New to the committee desk?</p><button class="desk-alt-link activation-link" type="button"><strong>Activate an invited account</strong><span>You have a code from the super admin</span><b aria-hidden="true">→</b></button><button class="desk-alt-link request-link" type="button"><strong>Request committee access</strong><span>Ask the super admin to add you to the board</span><b aria-hidden="true">→</b></button></div>'):'<p class="offline-message">This local preview has no committee account service connected. Sign-in and session creation require the committee API.</p>')+'<output role="status"></output>';
     document.body.append(dlg);dlg.querySelector('.dialog-close').onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();dlg.showModal();
     dlg.querySelector('.activation-link')?.addEventListener('click',()=>{dlg.close();committeeDialog(false,true)});
     dlg.querySelector('.request-link')?.addEventListener('click',()=>{dlg.close();requestAccessDialog()});
@@ -1436,13 +1539,7 @@
       e.preventDefault();const submit=form.querySelector('button');submit.disabled=true;
       const data=Object.fromEntries(new FormData(form));const status=dlg.querySelector('output');
       try{
-        if(create){
-          boardMember=await window.boroughAPI.me();
-          if(!canCreate())throw new Error('Your committee access has expired. Sign in again.');
-          const id=crypto.randomUUID();
-          const session=await window.boroughAPI.createSession({...data,mapLatitude:Number(data.mapLatitude),mapLongitude:Number(data.mapLongitude),id,code:'FN'+id.slice(0,8).toUpperCase(),endDate:data.date,tags:[],notes:[],options:[],art:'blocks',poll:''});
-          registry.set(session.code,session);dlg.close();location.hash='/sessions/'+encodeURIComponent(session.code);
-        }else{
+        {
           if(activate)await window.boroughAPI.activate(data);
           boardMember=await window.boroughAPI.login({email:data.email,password:data.password});
           if(!canCreate())throw new Error('An active committee membership is required to create sessions.');

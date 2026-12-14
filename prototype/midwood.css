@@ -1798,3 +1798,43 @@ footer {
 .admin-tabs button[aria-selected="true"] { background:var(--ink); color:var(--paper); }
 .admin-body table td button { white-space:nowrap; }
 .invite-result code { display:block; margin:8px 0; padding:10px; background:#fffdf5; border:1px solid #807865; overflow-wrap:anywhere; font-size:.95rem; }
+/* Create New Session: geo tags, pin map and icons */
+.ui-icon { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.desk-dialog.create-dialog { width:min(680px,95vw); }
+.create-intro { margin:.4rem 0 1rem; color:var(--muted); }
+.create-step { border:1px solid #cbbfa9; border-radius:4px; padding:14px 16px 16px; margin:0 0 14px; background:#fbf8f1; min-width:0; }
+.create-step legend { display:flex; align-items:center; gap:8px; padding:0 6px; font-weight:700; font-size:1.05rem; }
+.create-step legend .ui-icon { color:var(--red); }
+.step-num { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--ink); color:var(--paper); font-size:.8rem; }
+.desk-dialog label.field { margin:10px 0 0; }
+.field-label { display:flex; align-items:center; gap:7px; }
+.field-label .ui-icon { color:#6b6457; width:17px; height:17px; }
+.field-hint { display:block; font-weight:400; font-size:.85rem; color:var(--muted); margin:2px 0 6px; }
+.field-label + input,.field-label + textarea,.field-label + .input-with-icon { margin-top:6px; }
+.input-with-icon { position:relative; }
+.input-with-icon .ui-icon { position:absolute; left:11px; top:50%; transform:translateY(-50%); color:#6b6457; pointer-events:none; }
+.desk-dialog .input-with-icon input { padding-left:38px; }
+.desk-dialog input::placeholder,.desk-dialog textarea::placeholder { color:#8d8678; }
+.geo-tags { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; max-height:128px; overflow:auto; padding:2px; }
+.geo-tags[data-empty]:not([data-empty=""])::after { content:attr(data-empty); font-size:.85rem; color:var(--muted); }
+.geo-tag { min-height:0; line-height:1.25; margin:0; display:inline-flex; align-items:center; gap:4px; font:inherit; font-size:.85rem; padding:5px 10px 5px 7px; border:1px solid #b6ad9b; border-radius:999px; background:#fff; color:var(--ink); cursor:pointer; }
+.geo-tag .ui-icon { width:14px; height:14px; color:var(--red); }
+.geo-tag:hover { border-color:var(--ink); }
+.geo-tag[aria-pressed="true"] { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+.geo-tag[aria-pressed="true"] .ui-icon { color:var(--paper); }
+.geo-tag:focus-visible,.pin-map:focus-visible { outline:3px solid #1d5fa8; outline-offset:2px; }
+.pin-map { position:relative; height:250px; overflow:hidden; border:1px solid #807865; border-radius:4px; background:#e8e3d6; cursor:crosshair; user-select:none; }
+.pin-map-tiles img { position:absolute; width:256px; height:256px; max-width:none; }
+.pin-map-marker { position:absolute; transform:translate(-50%,-100%); pointer-events:none; filter:drop-shadow(0 2px 2px #0006); }
+.pin-map-icon { width:34px; height:34px; fill:var(--red); stroke:#fff; stroke-width:1.4; }
+.pin-map-zoom { position:absolute; right:8px; top:8px; display:grid; gap:4px; }
+.pin-map-zoom button { width:34px; height:34px; display:grid; place-items:center; background:#fff; border:1px solid #807865; border-radius:3px; cursor:pointer; color:var(--ink); }
+.pin-map-credit { position:absolute; right:0; bottom:0; background:#ffffffd9; padding:1px 6px; font-size:.7rem; }
+.pin-status { display:flex; align-items:center; gap:6px; margin:8px 0 0; font-size:.9rem; color:var(--muted); }
+.pin-status.set { color:var(--ink); font-weight:600; }
+.pin-status.set .ui-icon { color:var(--red); }
+.char-count { display:block; text-align:right; font-weight:400; font-size:.8rem; color:var(--muted); margin-top:3px; }
+.field-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:12px; }
+@media (max-width:560px){ .field-row { grid-template-columns:1fr; } .pin-map { height:220px; } }
+.desk-dialog .create-submit { width:100%; gap:8px; margin-top:4px; }
+.create-submit .ui-icon { width:20px; height:20px; }

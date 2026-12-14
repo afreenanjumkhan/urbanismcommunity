@@ -508,3 +508,9 @@ Both run in CI.
 - `boroughAPI` now also exposes `members`, `invite` and `revoke`.
 - New test `tests/security/admin-panel.spec.ts`. The local suite has 29 passed, 2 skipped. The HTML sinks check is unchanged (13).
 - `AUTH_BOOTSTRAP_TOKEN` was removed from Railway after the super admin was activated.
+- Committee sign-in: Sign in now spans the full width, and the two options for new members (Activate an invited account, Request committee access) are matching cards with a short explanation each. Pushed in 0e42752.
+- Create New Session: the latitude and longitude boxes are gone. The form now has three steps, each with icons:
+  - Where: 40 clickable Brooklyn neighborhood tags, filtered as you type, plus an OpenStreetMap pin map. You can click or use the arrow keys to move the pin, and zoom in or out.
+  - What: title, and a purpose with a character counter.
+  - When and where people meet: date and meeting place.
+- The pin's position is sent as `mapLatitude`/`mapLongitude`, so the API is unchanged. The new icon helper is `uiIcon`, because `icon()` already exists further down `midwood.js`. New test `create-session.spec.ts`. The local suite has 29 passed, 2 skipped.
