@@ -460,3 +460,21 @@ Both run in CI.
 - Uncommitted: all spec 007 work plus 0006 migration. Not pushed to GitHub yet.
 - Open: AUTH_JWT_SECRET not set on Railway (board sign-in disabled). Photo notes store only the caption, not the image — propose spec 008 (photo uploads with EXIF stripping, live-board preview, author edits).
 - Fix (same day): site `X-Frame-Options: DENY` / `frame-ancestors 'none'` blocked the same-origin session frame on the Assembly page (no "Add your voice", discussion dead). Changed to SAMEORIGIN / 'self' in frontend/vercel.json and site-headers test; redeployed; verified live in Edge that the frame loads and the composer opens (text / photo / voice).
+
+## Checkpoint 2026-12-13: spec 007 phase 2 + phase D (local, not pushed)
+- Migration 0007_security.sql: security_events, visit_sessions, revoked_tokens, net_salt.
+- Service: Anonymiser (IPv4 /24, IPv6 /48, HMAC under a daily salt, 16-hex token); Security.Record (scrubs tokens/addresses, caps fields, slog kind=security); hourly 90-day retention; DeviceFamily.
+- Auth: versioned hash `pbkdf2-sha256$600000$salt$key`, legacy `salt:key` upgraded on next sign-in; claims jti/iss/aud/iat; 8-hour cap; server-side sign-out (`DELETE /auth/tokens/current` revokes the jti); password policy (12–128, common/pattern check via SecLists 10k core match, HIBP range check, `PASSWORD_BREACH_CHECK=off`).
+- Events: login, login_failed (target = opaque member id, never the typed address), logout, activate, invite, revoke, rate_limited (once per key per window). `GET /api/v2/security-events` for super admin.
+- Visits middleware: one anonymous visit session per network per day, flushed every 10 s and on shutdown.
+- Website: 30-minute idle sign-out (also revokes on the server); `auth.securityEvents()`.
+- Tests: Go unit tests for all of the above; Playwright `auth.spec.ts` (5 tests). Suite 22 passed / 2 skipped. Local DB check: no IP-shaped values in security tables, entries or replies.
+- Open: T057 board-panel UI, visits.spec.ts, T063 visits export, T064 check-no-ip script, phase A docs (T006–T008), phase C escaping/inline handlers (T030, T037, T038), phases E–G.
+- Production note: board members must sign in again after deploy (old tokens lack jti/aud). If the super admin activated before this deploy, her hash upgrades automatically at next sign-in.
+
+## Checkpoint 2026-12-14: board access requests (spec 007 US8, local, not pushed)
+- Owner decisions: super admin stays akhannyc72@gmail.com; requests notify in the panel only (no email service); requests work alongside invitations.
+- Migration 0008_access_requests.sql; `POST|GET /api/v2/members/requests`, `PATCH /api/v2/members/requests/{requestId}`. Neutral 202 answer; super-admin address never stored; 3 pending per address, 200 total, 30-day expiry; accepting declines other requests for the same address and never touches active accounts.
+- UI: "Request committee access" on the committee desk and "Request board access" in the board panel; super admin sees "N board access requests are waiting" with a review dialog (unconfirmed-email warning, duplicate flag, Accept/Decline). Request data rendered as text only.
+- Fixed a corruption in specs/007/spec.md, committed in 9f7e40c: a JS `replace` with "$`" in the replacement had pasted a second copy of the spec's first half into FR-055. Lesson repeated: never use String.replace with replacement strings containing `$`; use indexOf/slice or split/join.
+- Suite: 24 passed, 2 skipped (live-site only).

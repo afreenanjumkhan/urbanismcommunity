@@ -85,6 +85,8 @@ Google sign-in is high priority in [backlog.md](backlog.md), as requested by the
 2. Configure `DATABASE_URL`, `ALLOWED_ORIGINS` and two independent, cryptographically
    random private values of at least 32 characters: `AUTH_JWT_SECRET` and
    `AUTH_BOOTSTRAP_TOKEN`. Generate them in a trusted secret manager; never commit them.
+   New board passwords are checked against the Have I Been Pwned range API (only a 5-character
+   hash prefix leaves the server). Set `PASSWORD_BREACH_CHECK=off` to skip it, e.g. offline.
 3. Run `go run ./cmd/server` in `backend/`.
 4. Copy `frontend/.env.example` to `frontend/.env`, set `VITE_API_URL`, and run
    `npm ci` then `npm run dev` in `frontend/` with Node 24.

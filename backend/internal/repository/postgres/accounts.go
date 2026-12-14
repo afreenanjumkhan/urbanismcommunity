@@ -95,3 +95,9 @@ func (d *DB) Revoke(ctx context.Context, email, actor string) error {
 	}
 	return tx.Commit(ctx)
 }
+
+// SetPasswordHash upgrades a stored hash to the current format after a successful sign-in.
+func (d *DB) SetPasswordHash(ctx context.Context, email, hash string) error {
+	_, err := d.pool.Exec(ctx, `UPDATE accounts SET password_hash=$2 WHERE email=$1 AND active`, email, hash)
+	return err
+}

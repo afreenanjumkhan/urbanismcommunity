@@ -87,6 +87,14 @@ jobs:
       - name: Build (types, prototype parity, bundle)
         working-directory: frontend
         run: npm run build
+      - name: Generate throwaway sign-in secrets for this run
+        run: |
+          bootstrap=$(openssl rand -hex 32); echo "::add-mask::$bootstrap"
+          jwt=$(openssl rand -hex 32); echo "::add-mask::$jwt"
+          echo "SECURITY_TEST_BOOTSTRAP=$bootstrap" >> "$GITHUB_ENV"
+          echo "TEST_JWT_SECRET=$jwt" >> "$GITHUB_ENV"
+          # The tests sign in as the designated super admin; read it from the code, not a copy.
+          echo "SECURITY_TEST_ADMIN_EMAIL=$(grep -o 'SuperAdminEmail = "[^"]*"' backend/internal/service/auth.go | cut -d'"' -f2)" >> "$GITHUB_ENV"
       - name: Start the API against a throwaway database
         working-directory: backend
         env:
@@ -94,7 +102,11 @@ jobs:
           PORT: "58150"
           LISTEN_HOST: 127.0.0.1
           ALLOWED_ORIGINS: http://127.0.0.1:5175
+          PASSWORD_BREACH_CHECK: "off"
+          # Test mode only: lets each auth test act from its own simulated network.
+          TRUSTED_PROXY_HEADER: X-Forwarded-For
         run: |
+          export AUTH_JWT_SECRET="$TEST_JWT_SECRET" AUTH_BOOTSTRAP_TOKEN="$SECURITY_TEST_BOOTSTRAP"
           go build -o /tmp/api ./cmd/server
           /tmp/api > /tmp/api.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:58150/healthz && break; sleep 1; done

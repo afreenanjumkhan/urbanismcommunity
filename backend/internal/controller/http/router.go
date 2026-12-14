@@ -26,6 +26,7 @@ type Controller struct {
 	svc  *service.Services
 	log  *slog.Logger
 	auth *service.Auth
+	sec  *service.Security
 }
 
 // Options configures the HTTP layer. The zero value suits tests: no allowed origins,
@@ -36,10 +37,13 @@ type Options struct {
 	TrustedProxyHeader string
 	Limits             *middleware.Limits
 	Now                func() time.Time
+	// Security records security events; Visits records anonymous visit sessions. Both optional.
+	Security *service.Security
+	Visits   *middleware.Visits
 }
 
 func NewRouter(svc *service.Services, log *slog.Logger, opts Options, auth ...*service.Auth) http.Handler {
-	c := &Controller{svc: svc, log: log}
+	c := &Controller{svc: svc, log: log, sec: opts.Security}
 	if len(auth) > 0 {
 		c.auth = auth[0]
 	}
@@ -51,6 +55,14 @@ func NewRouter(svc *service.Services, log *slog.Logger, opts Options, auth ...*s
 	if now == nil {
 		now = time.Now
 	}
+	limiter := middleware.NewRateLimiter(limits, log)
+	limiter.OnLimited = func(r *http.Request, class string) {
+		c.event(r, "rate_limited", "denied", "", "", "class "+class)
+	}
+	visits := func(next http.Handler) http.Handler { return next }
+	if opts.Visits != nil {
+		visits = opts.Visits.Middleware
+	}
 	r := chi.NewRouter()
 	r.Use(
 		middleware.RequestID,
@@ -60,7 +72,8 @@ func NewRouter(svc *service.Services, log *slog.Logger, opts Options, auth ...*s
 		middleware.CORS(opts.Origins),
 		middleware.ClientID,
 		middleware.ClientIP(opts.TrustedProxyHeader),
-		middleware.NewRateLimiter(limits, log).Middleware,
+		visits,
+		limiter.Middleware,
 		middleware.OriginGuard(opts.Origins),
 		middleware.BodyLimit(1<<20),
 	)

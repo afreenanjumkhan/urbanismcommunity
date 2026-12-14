@@ -92,5 +92,9 @@ Spec 007 (FR-051 to FR-056). This applies to every endpoint under `/api`.
 | `GET /members` | Board list with `memberId` (super admin) | `GET /admin/members` |
 | `POST /members/invitations` | Invite a member | `POST /admin/members` |
 | `DELETE /members/{memberId}` | Revoke a member | `DELETE /admin/members/{email}` |
+| `POST /members/requests` | Ask for board access; always 202 when valid | — |
+| `GET /members/requests` | Pending access requests (super admin) | — |
+| `PATCH /members/requests/{requestId}` | Body `{"status": ...}`, `approved` or `declined` (super admin) | — |
+| `GET /security-events?limit=` | Latest security events, newest first (super admin, at most 500) | — |
 
 `GET /healthz` stays outside the versioned API for the platform's health checks.

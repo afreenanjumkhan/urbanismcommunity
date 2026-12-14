@@ -35,6 +35,12 @@ func (r *authRepo) Revoke(_ context.Context, e, actor string) error {
 	r.users[e] = u
 	return nil
 }
+func (r *authRepo) SetPasswordHash(_ context.Context, e, h string) error {
+	u := r.users[e]
+	u.PasswordHash = h
+	r.users[e] = u
+	return nil
+}
 func TestJWTBoundaries(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now()

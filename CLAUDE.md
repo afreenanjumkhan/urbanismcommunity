@@ -72,6 +72,10 @@ Playwright MCP is configured in `.mcp.json` for driving the same flows interacti
 
 Never run the write tests against production.
 
+Phase D adds board-account hardening: versioned password hashes, a password policy, token ids with server-side sign-out, an 8-hour cap and a 30-minute idle sign-out. It also adds security events (`GET /api/v2/security-events`, super admin) and anonymous visit sessions. Telemetry lives in `security_events`, `visit_sessions`, `revoked_tokens` and `net_salt` (migration 0007), is kept 90 days, and never holds an IP address.
+
+The auth tests need the local API started with `AUTH_JWT_SECRET`, `AUTH_BOOTSTRAP_TOKEN` (= `SECURITY_TEST_BOOTSTRAP`), `PASSWORD_BREACH_CHECK=off` and `TRUSTED_PROXY_HEADER=X-Forwarded-For`, plus `SECURITY_TEST_ADMIN_EMAIL`. CI sets all of these.
+
 ## Deploy
 - Railway: service from `backend/` (Dockerfile). Env: `DATABASE_URL`, `APP_ENV=production`,
   `ALLOWED_ORIGINS=https://aiabrooklynurbanism.com,https://www.aiabrooklynurbanism.com`.

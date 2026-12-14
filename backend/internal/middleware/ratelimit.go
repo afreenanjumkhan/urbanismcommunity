@@ -47,6 +47,8 @@ type RateLimiter struct {
 	mu     sync.Mutex
 	seen   map[string]*window
 	swept  time.Time
+	// OnLimited hears about the first refusal of each key in a window, for the security log.
+	OnLimited func(r *http.Request, class string)
 }
 
 const maxKeys = 50000
@@ -65,7 +67,7 @@ func (rl *RateLimiter) classify(r *http.Request) (string, Limit) {
 	}
 	m := r.Method
 	switch {
-	case m == http.MethodPost && (strings.HasPrefix(p, "/auth/") || p == "/auth"):
+	case m == http.MethodPost && (strings.HasPrefix(p, "/auth/") || p == "/auth" || p == "/members/requests"):
 		return "auth", rl.limits.Auth
 	case m == http.MethodPost && (p == "/csp-reports"):
 		return "report", rl.limits.Report
@@ -80,20 +82,20 @@ func (rl *RateLimiter) classify(r *http.Request) (string, Limit) {
 }
 
 // allow records one request against key and reports whether it fits, plus seconds to wait.
-func (rl *RateLimiter) allow(key string, max int, now time.Time) (bool, int) {
+func (rl *RateLimiter) allow(key string, max int, now time.Time) (bool, int, bool) {
 	w := rl.seen[key]
 	if w == nil || now.After(w.reset) {
 		if w == nil && len(rl.seen) >= maxKeys {
-			return false, int(rl.limits.Window.Seconds())
+			return false, int(rl.limits.Window.Seconds()), false
 		}
 		w = &window{reset: now.Add(rl.limits.Window)}
 		rl.seen[key] = w
 	}
 	w.count++
 	if w.count > max {
-		return false, int(w.reset.Sub(now).Seconds()) + 1
+		return false, int(w.reset.Sub(now).Seconds()) + 1, w.count == max+1
 	}
-	return true, 0
+	return true, 0, false
 }
 
 func (rl *RateLimiter) sweep(now time.Time) {
@@ -117,20 +119,23 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 		}
 		class, lim := rl.classify(r)
 		now := rl.now()
-		ok, wait := true, 0
+		ok, wait, first := true, 0, false
 		rl.mu.Lock()
 		rl.sweep(now)
 		if d := ClientIDFrom(r.Context()); lim.Device > 0 && d != "" {
-			ok, wait = rl.allow(class+"|d|"+d, lim.Device, now)
+			ok, wait, first = rl.allow(class+"|d|"+d, lim.Device, now)
 		}
 		if ip := ClientIPFrom(r.Context()); ok && lim.IP > 0 && ip != "" {
-			ok, wait = rl.allow(class+"|i|"+ip, lim.IP, now)
+			ok, wait, first = rl.allow(class+"|i|"+ip, lim.IP, now)
 		}
 		rl.mu.Unlock()
 		if !ok {
 			if rl.log != nil {
 				// No address or device id: security logs never hold identifiers (FR-028).
 				rl.log.Warn("rate limited", "kind", "security", "action", "rate_limited", "class", class, "id", RequestIDFrom(r.Context()))
+			}
+			if first && rl.OnLimited != nil {
+				rl.OnLimited(r, class)
 			}
 			w.Header().Set("Retry-After", strconv.Itoa(wait))
 			msg := "Too many requests. Try again shortly."

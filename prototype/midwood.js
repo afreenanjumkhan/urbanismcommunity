@@ -1302,15 +1302,71 @@
     panel.querySelector('#board-login')?.addEventListener('click',()=>committeeDialog(false));
     panel.querySelector('#new-session')?.addEventListener('click',()=>committeeDialog(true));
     panel.querySelector('#board-logout')?.addEventListener('click',()=>{window.boroughAPI.logout();boardMember=null;fillCollection()});
+    if(boardMember?.active&&boardMember.role==='super_admin')showRequestNotice(panel);
+  }
+  // Board access requests (spec 007 US8). People ask; the super admin is told here and decides.
+  // Names, emails and notes are typed by strangers, so they are only ever set as text.
+  function el(tag,text,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;}
+  async function showRequestNotice(panel){
+    let list=[];try{list=await window.boroughAPI.accessRequests();}catch{return;}
+    panel.querySelector('.request-notice')?.remove();
+    const box=el('div',null,'request-notice');box.setAttribute('role','status');
+    box.append(el('p',list.length?list.length+(list.length===1?' board access request is':' board access requests are')+' waiting for you.':'No board access requests waiting.'));
+    if(list.length){const b=el('button','Review requests','primary');b.type='button';b.onclick=()=>reviewRequests();box.append(b);}
+    panel.append(box);
+  }
+  function deskDialog(title){
+    const dlg=el('dialog',null,'desk-dialog');dlg.setAttribute('aria-labelledby','desk-heading');
+    const close=el('button','×','dialog-close');close.setAttribute('aria-label','Close committee desk');close.onclick=()=>dlg.close();
+    const h=el('h2',title);h.id='desk-heading';
+    dlg.append(close,el('div','B// COMMITTEE DESK','kicker'),h);dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();return dlg;
+  }
+  function requestAccessDialog(){
+    const dlg=deskDialog('Request committee access');
+    dlg.append(el('p','Ask to join the committee desk. The super admin reviews each request, and you can sign in with the password you choose here once it is accepted.'));
+    const form=el('form'),out=el('output');out.setAttribute('aria-live','polite');
+    const field=(name,label,type,max,auto)=>{const l=el('label',label),i=el(type==='textarea'?'textarea':'input');if(type!=='textarea')i.type=type;i.name=name;i.maxLength=max;i.required=name!=='note';if(auto)i.autocomplete=auto;l.append(i);form.append(l);return i;};
+    field('name','Your name','text',80,'name');field('email','Email','email',254,'email');
+    const pw=field('password','Choose a password (12 to 128 characters)','password',128,'new-password');pw.minLength=12;
+    field('note','How are you connected to the committee? (optional)','textarea',300);
+    const submit=el('button','Send request','primary');form.append(submit,out);dlg.append(form);
+    form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;
+      try{const r=await window.boroughAPI.requestAccess(Object.fromEntries(new FormData(form)));form.replaceChildren(el('p',r?.message||'Request received.'));}
+      catch(error){out.textContent=error.message;submit.disabled=false;}};
+  }
+  async function reviewRequests(){
+    const dlg=deskDialog('Board access requests');
+    dlg.append(el('p','Emails are not confirmed: anyone can type any address. Check with the person, for example by phone or in person, before you accept.'));
+    const list=el('div',null,'request-list');dlg.append(list);
+    let requests=[];try{requests=await window.boroughAPI.accessRequests();}catch(error){list.append(el('p',error.message));return;}
+    if(!requests.length){list.append(el('p','No requests waiting.'));return;}
+    for(const r of requests){
+      const row=el('article',null,'request-row');
+      row.append(el('h3',r.name),el('p',r.email+' · unconfirmed email · asked '+new Date(r.requestedAt).toLocaleString()));
+      if(r.note)row.append(el('blockquote',r.note));
+      if(r.sameEmail>0)row.append(el('p',r.sameEmail+' other '+(r.sameEmail===1?'request uses':'requests use')+' this address. Accepting one declines the others.','request-warning'));
+      const actions=el('div',null,'actions'),status=el('p');status.setAttribute('role','status');
+      for(const [label,value,cls] of [['Accept','approved','primary'],['Decline','declined','outline']]){
+        const b=el('button',label,cls);b.type='button';
+        b.onclick=async()=>{actions.querySelectorAll('button').forEach(x=>x.disabled=true);
+          try{await window.boroughAPI.decideRequest(r.id,value);status.textContent=value==='approved'?'Accepted. '+r.email+' can now sign in.':'Declined.';
+            if(value==='approved')list.querySelectorAll('.request-row').forEach(other=>{if(other!==row&&other.dataset.email===r.email)other.remove();});}
+          catch(error){status.textContent=error.message;actions.querySelectorAll('button').forEach(x=>x.disabled=false);}
+          const panel=document.getElementById('committee-access');if(panel)showRequestNotice(panel);};
+        actions.append(b);
+      }
+      row.dataset.email=r.email;row.append(actions,status);list.append(row);
+    }
   }
   function committeeDialog(create,activate=false){
     const dlg=document.createElement('dialog');dlg.className='desk-dialog';dlg.setAttribute('aria-labelledby','desk-heading');
     const input=(name,label,type='text',max=120)=>'<label>'+label+'<input name="'+name+'" type="'+type+'" required maxlength="'+max+'" '+(type==='email'?'autocomplete="username"':type==='password'?'autocomplete="current-password"':'')+'></label>';
     dlg.innerHTML='<button class="dialog-close" aria-label="Close committee desk">×</button><div class="kicker">B// COMMITTEE DESK</div><h2 id="desk-heading">'+(create?'Create New Session':activate?'Activate committee account':'Committee sign-in')+'</h2>'+
       (create?'<p>Open a folder for a gathering in a specific neighborhood.</p><form>'+input('neighborhood','Neighborhood or location')+input('title','Session title')+input('date','Session date','date')+input('place','Meeting place or venue status')+'<label>Map center latitude<input type="number" name="mapLatitude" min="-84" max="84" step="any" required></label><label>Map center longitude<input type="number" name="mapLongitude" min="-179" max="179" step="any" required></label><label>Session purpose<textarea name="desc" maxlength="2000" required></textarea></label><button class="primary">Create session folder</button></form>':
-      '<p>Use your activated committee account. A board invitation is required for access.</p>'+(connected()?'<form>'+input('email','Committee email','email')+(activate?input('token','Private invitation or owner setup code','password',160):'')+input('password',activate?'Choose a password (at least 12 characters)':'Password','password',128)+'<button class="primary">'+(activate?'Activate account':'Sign in')+'</button></form>'+(activate?'':'<button class="under activation-link" type="button">Activate an invited account</button>'):'<p class="offline-message">This local preview has no committee account service connected. Sign-in and session creation require the committee API.</p>'))+'<output role="status"></output>';
+      '<p>Use your activated committee account. A board invitation is required for access.</p>'+(connected()?'<form>'+input('email','Committee email','email')+(activate?input('token','Private invitation or owner setup code','password',160):'')+input('password',activate?'Choose a password (at least 12 characters)':'Password','password',128)+'<button class="primary">'+(activate?'Activate account':'Sign in')+'</button></form>'+(activate?'':'<button class="under activation-link" type="button">Activate an invited account</button><button class="under request-link" type="button">Request committee access</button>'):'<p class="offline-message">This local preview has no committee account service connected. Sign-in and session creation require the committee API.</p>'))+'<output role="status"></output>';
     document.body.append(dlg);dlg.querySelector('.dialog-close').onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();dlg.showModal();
     dlg.querySelector('.activation-link')?.addEventListener('click',()=>{dlg.close();committeeDialog(false,true)});
+    dlg.querySelector('.request-link')?.addEventListener('click',()=>{dlg.close();requestAccessDialog()});
     const form=dlg.querySelector('form');
     if(activate && form){form.elements.password.minLength=12;form.elements.password.autocomplete='new-password';form.elements.token.autocomplete='off';}
     if(!form)return;

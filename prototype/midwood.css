@@ -1767,3 +1767,13 @@ footer {
   .side-frame { height:auto; aspect-ratio:1500/1388; }
   .voice { min-height:0; }
 }
+/* Board access requests (spec 007 US8). */
+.request-notice { margin-top:12px; padding:10px 12px; border-left:4px solid var(--red,#aa202a); background:#fffdf5; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.request-notice p { margin:0; font-weight:700; }
+.desk-dialog .request-row { border-top:1px solid #cbbfa9; padding:12px 0; }
+.desk-dialog .request-row h3 { margin:0 0 4px; font-size:1.1rem; }
+.desk-dialog .request-row p { margin:4px 0; overflow-wrap:anywhere; }
+.desk-dialog .request-row blockquote { margin:6px 0; padding-left:10px; border-left:2px solid #cbbfa9; white-space:pre-wrap; overflow-wrap:anywhere; }
+.desk-dialog .request-warning { color:#8a1c24; font-weight:700; }
+.desk-dialog .request-row .actions { display:flex; gap:8px; margin-top:8px; }
+.desk-dialog .request-link { margin-left:12px; }

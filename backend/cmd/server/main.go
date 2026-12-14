@@ -13,6 +13,8 @@ import (
 
 	"github.com/starman011/urbanism/backend/internal/config"
 	ctrl "github.com/starman011/urbanism/backend/internal/controller/http"
+	"github.com/starman011/urbanism/backend/internal/domain"
+	"github.com/starman011/urbanism/backend/internal/middleware"
 	"github.com/starman011/urbanism/backend/internal/repository/postgres"
 	"github.com/starman011/urbanism/backend/internal/service"
 )
@@ -44,13 +46,25 @@ func main() {
 	}
 
 	svc := service.New(db.Repositories(), time.Now)
-	auth := &service.Auth{Repo: db.Accounts(), Secret: os.Getenv("AUTH_JWT_SECRET"), Bootstrap: os.Getenv("AUTH_BOOTSTRAP_TOKEN"), Now: time.Now}
+	store := db.Security()
+	sec := &service.Security{Repo: store, Anon: &service.Anonymiser{Salts: store.DailySalt, Now: time.Now}, Log: log}
+	auth := &service.Auth{Repo: db.Accounts(), Secret: os.Getenv("AUTH_JWT_SECRET"), Bootstrap: os.Getenv("AUTH_BOOTSTRAP_TOKEN"), Now: time.Now,
+		Revocations: store, Requests: db.AccessRequests(),
+		OnBreachSkipped: func(ctx context.Context, email string) {
+			sec.Record(ctx, domain.SecurityEvent{Action: "activate", Outcome: "ok", Target: service.MemberID(email), Detail: "breach check skipped"})
+		}}
+	if os.Getenv("PASSWORD_BREACH_CHECK") != "off" {
+		auth.Breached = service.PwnedPasswords(2 * time.Second)
+	}
 	if !auth.Enabled() {
 		log.Warn("Board sign-in disabled: configure AUTH_JWT_SECRET (at least 32 characters)")
 	}
+	visits := &middleware.Visits{Token: sec.NetToken, Day: sec.Anon.Day, Store: store.UpsertVisits, Log: log}
+	go visits.Run(ctx, 10*time.Second)
+	go sec.RunRetention(ctx, time.Hour)
 	srv := &http.Server{
 		Addr:              os.Getenv("LISTEN_HOST") + ":" + cfg.Port,
-		Handler:           ctrl.NewRouter(svc, log, ctrl.Options{Origins: cfg.AllowedOrigins, Production: cfg.Production(), TrustedProxyHeader: cfg.TrustedProxyHeader}, auth),
+		Handler:           ctrl.NewRouter(svc, log, ctrl.Options{Origins: cfg.AllowedOrigins, Production: cfg.Production(), TrustedProxyHeader: cfg.TrustedProxyHeader, Security: sec, Visits: visits}, auth),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -69,5 +83,7 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
+	// visits.Run flushes its last counts when ctx ends; give it a moment before the pool closes.
+	time.Sleep(500 * time.Millisecond)
 	log.Info("stopped")
 }

@@ -7,7 +7,8 @@ import { auth } from './auth';
 if (api.enabled) {
   Object.assign(window, {boroughAPI: {
     read: api.state, entries: api.entries, journal: api.journal, addNote: api.createEntry, createSession: api.createSession,
-    activate: auth.activate, login: auth.login, logout: auth.logout, me: auth.me
+    activate: auth.activate, login: auth.login, logout: auth.logout, me: auth.me,
+    requestAccess: auth.requestAccess, accessRequests: auth.accessRequests, decideRequest: auth.decideRequest
   }});
   document.body.dataset.connected = 'true';
   window.dispatchEvent(new Event('borough:connected'));

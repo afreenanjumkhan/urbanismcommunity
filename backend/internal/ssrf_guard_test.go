@@ -13,7 +13,7 @@ import (
 // HTTP clients or dial out. An outbound call added later must be to a fixed host and be
 // listed here with its reason, after review.
 var allowedOutbound = map[string]string{
-	// "service/password_policy.go": "fixed host api.pwnedpasswords.com, range query (spec 007 R11)",
+	"service/pwned.go": "fixed host api.pwnedpasswords.com, k-anonymity range query, no caller input in the URL (spec 007 R11)",
 }
 
 func TestNoOutboundRequests(t *testing.T) {

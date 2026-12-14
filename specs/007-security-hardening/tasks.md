@@ -62,6 +62,15 @@ description: "Task list for 007 Security Hardening"
   - Playwright: `api-versioning.spec.ts`.
 - [ ] T205 [US7] Remove the v1 routes after the 2027-03-11 sunset.
 
+## Phase 1c: Board access requests (US8), done 2026-12-14
+
+- [x] T210 [US8] Migration `0008_access_requests.sql`; `postgres/access_requests.go` (caps, 30-day expiry, approve in one transaction, hash cleared after decision).
+- [x] T211 [US8] `service/access_requests.go`: RequestAccess (FR-022 policy, neutral answer, super admin address never stored), PendingRequests, DecideRequest (super admin only). Unit tests.
+- [x] T212 [US8] API v2: `POST|GET /members/requests`, `PATCH /members/requests/{requestId}`; auth rate-limit class; security events access_request, approve, decline.
+- [x] T213 [US8] Prototype: request form and super-admin notice plus review dialog in the committee desk (`midwood.js`) and the board panel (`enhancements.js`), text-only rendering. Synced.
+- [x] T214 [US8] `tests/security/access-requests.spec.ts` (API flow plus desk form with an XSS probe).
+- [ ] T215 [US8] Optional email notice to the super admin (needs an email provider; owner chose in-panel only for now).
+
 ## Phase 2: Foundational (shared by every later story)
 
 - [x] T010 `backend/internal/config/config.go`:
@@ -69,19 +78,19 @@ description: "Task list for 007 Security Hardening"
   - When `APP_ENV=production`, fail start-up if `ALLOWED_ORIGINS` is empty, contains `*`, or contains `http://` (FR-018).
   - Add unit tests.
 - [x] T011 `backend/internal/middleware/client_ip.go` (R7): resolve the client IP from the configured trusted header only, with a `RemoteAddr` fallback, and put it in the context. Unit tests cover spoofed `X-Forwarded-For` chains.
-- [ ] T012 `backend/internal/service/anonymise.go` (FR-030, R8):
+- [x] T012 `backend/internal/service/anonymise.go` (FR-030, R8):
   - Truncate the IP (IPv4 /24, IPv6 /48).
   - Derive a token with HMAC-SHA256 under the daily salt, keeping 16 hex characters.
   - Keep the salt cache in memory, rotate it at UTC midnight, and destroy the old one.
   - Unit tests: same /24 → same token on the same day; a different day → a different token; the output never contains the IP.
-- [ ] T013 Migration `backend/internal/repository/postgres/migrations/0006_security.sql` (plan data model). Add domain types to `domain/models.go` and repository interfaces to `domain/repository.go`.
-- [ ] T014 `backend/internal/repository/postgres/security_repo.go`: insert an event, list recent events, batch-upsert visit sessions, revoke and check a `jti`, get or rotate the salt, and prune old rows. Parameterised SQL only.
-- [ ] T015 `backend/internal/service/security_events.go`: `Record(ctx, Event)`.
+- [x] T013 Migration `backend/internal/repository/postgres/migrations/0007_security.sql` (0006 became the Midwood restore) (plan data model). Add domain types to `domain/models.go` and repository interfaces to `domain/repository.go`.
+- [x] T014 `backend/internal/repository/postgres/security_repo.go`: insert an event, list recent events, batch-upsert visit sessions, revoke and check a `jti`, get or rotate the salt, and prune old rows. Parameterised SQL only.
+- [x] T015 `backend/internal/service/security_events.go`: `Record(ctx, Event)`.
   - Strips anything secret-looking.
   - Caps fields (device at most 40 characters, detail at most 200).
   - Also emits `slog` with `kind=security`.
   - Add a fake for service tests.
-- [ ] T016 Hourly retention job in `cmd/server/main.go` (FR-032): 90-day deletes, expired `revoked_tokens`, old salts.
+- [x] T016 Hourly retention job in `cmd/server/main.go` (FR-032): 90-day deletes, expired `revoked_tokens`, old salts.
 
 **Checkpoint**: `go test ./...` is green and the migration applies on PGlite.
 
@@ -179,14 +188,14 @@ description: "Task list for 007 Security Hardening"
 
 ### Tests first
 
-- [ ] T050 [P] [US2] `frontend/tests/security/auth.spec.ts`:
+- [x] T050 [P] [US2] `frontend/tests/security/auth.spec.ts`:
   - Wrong password and unknown email give the same message and similar timing.
   - The 11th attempt in a minute gets 429 while a second "IP" still signs in.
   - Tampered, expired and wrong-audience tokens give 401.
   - After logout the token gives 401.
   - After 30 minutes idle (clock mocked) the UI asks to sign in again.
   - Activation with an 11-character password, or with `password123456`, is refused with the plain messages.
-- [ ] T051 [P] [US2] Service unit tests in `backend/internal/service/auth_test.go`:
+- [x] T051 [P] [US2] Service unit tests in `backend/internal/service/auth_test.go`:
   - jti, iss and aud claims;
   - revocation list;
   - an 8-hour absolute limit;
@@ -194,39 +203,39 @@ description: "Task list for 007 Security Hardening"
 
 ### Implementation
 
-- [ ] T052 [US2] `backend/internal/service/password_policy.go` (FR-022, R11):
+- [x] T052 [US2] `backend/internal/service/password_policy.go` (FR-022, R11):
   - 12–128 characters.
   - Embedded `commonpasswords.txt` (top 10k).
   - HIBP range query to the fixed host `api.pwnedpasswords.com` with a 2 s timeout. On failure, allow the password and record `detail:"breach check skipped"`.
-- [ ] T053 [US2] `backend/internal/service/auth.go` (FR-021, FR-024 to FR-026):
+- [x] T053 [US2] `backend/internal/service/auth.go` (FR-021, FR-024 to FR-026):
   - Versioned hash string and rehash on successful login.
   - Claims gain `jti`, `iss`, `aud` and `iat`; verification checks them.
   - Revocation check and an 8-hour absolute cap from `iat`.
   - Constant-time dummy hash for unknown accounts (exists; keep it).
-- [ ] T054 [US2] `POST /api/v1/auth/logout` in `controller/http/auth.go`. The frontend `auth.logout()` calls it, then clears memory.
-- [ ] T055 [US2] Frontend idle timeout in `frontend/src/auth.ts`: drop the token after 30 minutes without `authCall`, and show "Signed out after 30 minutes of inactivity" (FR-026).
-- [ ] T056 [US2] Record security events (FR-027) for:
+- [x] T054 [US2] `POST /api/v1/auth/logout` in `controller/http/auth.go`. The frontend `auth.logout()` calls it, then clears memory.
+- [x] T055 [US2] Frontend idle timeout in `frontend/src/auth.ts`: drop the token after 30 minutes without `authCall`, and show "Signed out after 30 minutes of inactivity" (FR-026).
+- [x] T056 [US2] Record security events (FR-027) for:
   - login ok and failed;
   - logout;
   - invite, activate and revoke;
   - role change;
   - rate_limited (once per window per key).
   Use `security_events.Record` with the request id, net token (T012) and device family from a tiny UA classifier (no full UA stored). Keep `account_audit` writes for backward compatibility.
-- [ ] T057 [US2] `GET /api/v1/admin/security-events` (super admin only), plus a simple list in the board admin panel of the prototype (prototype first, sync).
+- [ ] T057 [US2] (API done 2026-12-13 as `GET /api/v2/security-events`; the board-panel list in the prototype is still open) `GET /api/v1/admin/security-events` (super admin only), plus a simple list in the board admin panel of the prototype (prototype first, sync).
 - [ ] T058 [US2] **MFA: BLOCKED** (FR-033). Create a placeholder note in `docs/security/runbook.md`: "MFA starts after Google sign-in". No code.
 
 ## Phase 6: US4. Anonymous visits recorded as anonymous sessions (P2), Phase D
 
 **Independent test**: `visits.spec.ts` shows two networks give two visit sessions and one network twice gives one. A DB-wide search finds no IP strings (SC-006).
 
-- [ ] T060 [P] [US4] `frontend/tests/security/visits.spec.ts` and Go tests in `middleware/visit_test.go`. Simulate IPs through the trusted header in test mode only.
+- [ ] T060 [P] [US4] (Go tests done in `middleware/visit_test.go` and a manual DB check found no addresses; `visits.spec.ts` still open) `frontend/tests/security/visits.spec.ts` and Go tests in `middleware/visit_test.go`. Simulate IPs through the trusted header in test mode only.
 - [x] T061 [US4] `backend/internal/middleware/ratelimit.go` (FR-037, R9). This replaces `authRateLimit`:
   - token buckets by class × device and class × net token;
   - LRU cap;
   - 429 with `Retry-After`;
   - a security event once per window.
   Classes: general, write, reaction, recording, auth, report.
-- [ ] T062 [US4] `backend/internal/middleware/visit.go` (FR-031): record into an in-memory map keyed by `(day, net token)`. Track counts, a device set (cap 200), and session codes from `?session=` or the entry body. Flush every 10 s via `security_repo` batch upsert, and flush on shutdown.
+- [x] T062 [US4] `backend/internal/middleware/visit.go` (FR-031): record into an in-memory map keyed by `(day, net token)`. Track counts, a device set (cap 200), and session codes from `?session=` or the entry body. Flush every 10 s via `security_repo` batch upsert, and flush on shutdown.
 - [ ] T063 [US4] Add an "Anonymous visits" summary (daily distinct visit sessions, devices) to the existing export, as aggregates only, for committee reporting.
 - [ ] T064 [US4] `scripts/check-no-ip.sh`: grep a production-like DB dump, logs and exports for IPv4 and IPv6 patterns. It must find none. Run it in the gate against the test DB.
 

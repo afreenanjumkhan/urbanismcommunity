@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -88,6 +89,10 @@ func (c *Controller) v2Routes(r chi.Router) {
 	r.Get("/members", c.listMembers)
 	r.Post("/members/invitations", c.inviteMember)
 	r.Delete("/members/{memberId}", c.revokeMember)
+	r.Get("/security-events", c.securityEvents)
+	r.Post("/members/requests", c.requestAccess)
+	r.Get("/members/requests", c.listAccessRequests)
+	r.Patch("/members/requests/{requestId}", c.decideAccessRequest)
 }
 
 // ---- sessions ----
@@ -389,6 +394,7 @@ func (c *Controller) createToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, err := c.auth.Login(r.Context(), in.Email, in.Password)
+	c.loginEvent(r, in.Email, err)
 	if err != nil {
 		c.fail(w, r, err)
 		return
@@ -396,13 +402,18 @@ func (c *Controller) createToken(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]string{"token": token})
 }
 
-// deleteToken signs out. The caller must hold a valid token; server-side revocation of the
-// token id arrives with spec 007 phase D (FR-024).
+// deleteToken signs out: the token id is revoked on the server until it would expire (FR-024).
 func (c *Controller) deleteToken(w http.ResponseWriter, r *http.Request) {
-	if _, err := c.identity(r); err != nil {
+	if c.auth == nil {
+		c.fail(w, r, service.ErrUnauthorized)
+		return
+	}
+	u, err := c.auth.Logout(r.Context(), bearer(r))
+	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
+	c.event(r, "logout", "ok", u.Email, "", "")
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -420,7 +431,9 @@ func (c *Controller) activate(w http.ResponseWriter, r *http.Request) {
 		c.fail(w, r, service.ErrUnauthorized)
 		return
 	}
-	if err := c.auth.Activate(r.Context(), in.Email, in.Token, in.Password); err != nil {
+	err := c.auth.Activate(r.Context(), in.Email, in.Token, in.Password)
+	c.activateEvent(r, in.Email, err)
+	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
@@ -455,6 +468,7 @@ func (c *Controller) inviteMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, err := c.auth.Invite(r.Context(), u, in.Email)
+	c.event(r, "invite", outcome(err), u.Email, service.MemberID(in.Email), "")
 	if err != nil {
 		c.fail(w, r, err)
 		return
@@ -472,9 +486,106 @@ func (c *Controller) revokeMember(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err = c.auth.RevokeMember(r.Context(), u, id); err != nil {
+	err = c.auth.RevokeMember(r.Context(), u, id)
+	c.event(r, "revoke", outcome(err), u.Email, id, "")
+	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// securityEvents lists recent security events for the super admin (spec 007 T057).
+func (c *Controller) securityEvents(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	events, err := c.sec.Recent(r.Context(), u, limit)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, events)
+}
+
+// requestAccess lets someone ask to join the board. It answers 202 for every valid request,
+// whether or not the address is already known (spec 007 US8).
+func (c *Controller) requestAccess(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Email    string `json:"email"`
+		Name     string `json:"name"`
+		Note     string `json:"note"`
+		Password string `json:"password"`
+	}
+	if err := decode(r, &in); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	if c.auth == nil {
+		c.fail(w, r, service.ErrUnauthorized)
+		return
+	}
+	err := c.auth.RequestAccess(r.Context(), in.Email, in.Name, in.Note, in.Password)
+	detail := ""
+	if errors.As(err, new(*domain.ValidationError)) {
+		detail = "rejected by validation"
+	}
+	c.event(r, "access_request", outcome(err), "", service.MemberID(in.Email), detail)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "pending", "message": "Request received. The super admin will review it; you can sign in once it is accepted."})
+}
+
+func (c *Controller) listAccessRequests(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	list, err := c.auth.PendingRequests(r.Context(), u)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, list)
+}
+
+func (c *Controller) decideAccessRequest(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	id, ok := c.pathID(w, r, "requestId")
+	if !ok {
+		return
+	}
+	var in struct {
+		Status string `json:"status"`
+	}
+	if err = decode(r, &in); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	if in.Status != "approved" && in.Status != "declined" {
+		c.fail(w, r, domain.Invalid("status must be approved or declined"))
+		return
+	}
+	accept := in.Status == "approved"
+	email, err := c.auth.DecideRequest(r.Context(), u, id, accept)
+	action := "decline"
+	if accept {
+		action = "approve"
+	}
+	c.event(r, action, outcome(err), u.Email, service.MemberID(email), "")
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, map[string]string{"id": id, "status": in.Status, "memberId": service.MemberID(email)})
 }
