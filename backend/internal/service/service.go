@@ -35,6 +35,7 @@ type Services struct {
 	Recordings *RecordingService
 	State      *StateService
 	Export     *ExportService
+	Moderation *ModerationService
 }
 
 func New(r domain.Repositories, now func() time.Time) *Services {
@@ -53,6 +54,7 @@ func New(r domain.Repositories, now func() time.Time) *Services {
 	}
 	s.State = &StateService{r: r}
 	s.Export = &ExportService{r: r, now: now}
+	s.Moderation = &ModerationService{repo: r.Moderation, sessions: r.Sessions}
 	return s
 }
 
@@ -222,6 +224,7 @@ func (s *EntryService) List(ctx context.Context, sessionID string) ([]domain.Ent
 
 func (s *EntryService) Create(ctx context.Context, in domain.Entry) (*domain.Entry, error) {
 	in.Likes = 0 // counted by the server, never taken from the client
+	in.Removed = false
 	in.Text = clean(in.Text, maxText)
 	if in.Text == "" {
 		return nil, domain.Invalid("text is required")
@@ -376,6 +379,7 @@ func (s *ReplyService) ListForEntry(ctx context.Context, entryID string) ([]doma
 }
 
 func (s *ReplyService) Create(ctx context.Context, in domain.Reply) (*domain.Reply, error) {
+	in.Removed = false
 	in.Text = clean(in.Text, maxText)
 	if in.Text == "" {
 		return nil, domain.Invalid("text is required")

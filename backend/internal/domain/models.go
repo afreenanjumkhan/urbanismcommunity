@@ -52,6 +52,9 @@ type Entry struct {
 	Duration int `json:"duration,omitempty"`
 	// Likes counts the devices that appreciated this entry. Server-computed; ignored on create.
 	Likes int `json:"likes"`
+	// Removed marks an entry the committee removed (spec 008). Its public fields then carry
+	// the removal notice instead of the original. Server-computed; ignored on create.
+	Removed bool `json:"removed,omitempty"`
 }
 
 // Recording is a voice-note audio file kept with the shared record.
@@ -71,6 +74,8 @@ type Reply struct {
 	Name    string `json:"name"`
 	Text    string `json:"text"`
 	Created string `json:"created"`
+	// Removed marks a reply the committee removed (spec 008). Server-computed.
+	Removed bool `json:"removed,omitempty"`
 }
 
 // MaterialCategory classifies uploaded session materials.
@@ -132,4 +137,43 @@ type State struct {
 	Materials []Material     `json:"materials"`
 	Votes     map[string]int `json:"votes"` // sessionId -> option index, for the requesting client
 	Liked     []string       `json:"liked"` // entry ids, for the requesting client
+}
+
+// RemovalNotice replaces the text of a removed entry or reply in every public read (spec 008).
+const RemovalNotice = "Removed by the committee for breaking the community guidelines."
+
+// RemovalAuthor replaces the author name of a removed entry or reply.
+const RemovalAuthor = "Committee"
+
+// ModerationKinds lists what the super admin may remove and restore.
+var ModerationKinds = []string{"session", "entry", "reply", "material"}
+
+// ModerationAction is one line of the permanent moderation log.
+type ModerationAction struct {
+	ID       int64  `json:"id"`
+	At       string `json:"at"`
+	Actor    string `json:"actor"`
+	Kind     string `json:"kind"`
+	TargetID string `json:"targetId"`
+	Action   string `json:"action"` // remove, restore or edit
+	Reason   string `json:"reason"`
+	Detail   string `json:"detail"`
+}
+
+// ModerationItem is one piece of content as the super admin sees it, removed or not, with the
+// original text. It is never served to anyone else.
+type ModerationItem struct {
+	Kind         string `json:"kind"`
+	ID           string `json:"id"`
+	SessionID    string `json:"sessionId"`
+	SessionCode  string `json:"sessionCode"`
+	SessionTitle string `json:"sessionTitle"`
+	Author       string `json:"author"`
+	Text         string `json:"text"`
+	Extra        string `json:"extra"`
+	Created      string `json:"created"`
+	Removed      bool   `json:"removed"`
+	RemovedAt    string `json:"removedAt,omitempty"`
+	RemovedBy    string `json:"removedBy,omitempty"`
+	Reason       string `json:"reason,omitempty"`
 }

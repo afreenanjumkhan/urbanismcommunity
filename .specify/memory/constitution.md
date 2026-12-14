@@ -49,7 +49,25 @@ comments on an Assembly page ("Add your voice"). An edit is never silent:
 - **What stays fixed.** Recorded audio, authorship, the time of the original
   comment, and its backing (likes) are not changed by an edit.
 
-Deleting comments is not covered by this amendment.
+**Moderation (v1.5.0, spec 008).** The super admin MAY remove content that breaks
+the community guidelines (hateful, harassing or threatening; spam; personal
+information; unsafe, illegal or explicit; off-topic or duplicate). Removal is never silent:
+- **Hidden, not deleted.** A removed session, entry, reply or material is hidden from every
+  public read (site, API, snapshot, research export). The original stays in the database,
+  visible only to the super admin, and can be restored.
+- **Honest placeholder.** A removed entry or reply keeps its place and time and shows
+  "Removed by the committee for breaking the community guidelines." Removed sessions and
+  materials are left out. Replies to a removed entry stay readable; nothing new can be added
+  under removed content.
+- **Files are erased.** Voice-note audio of a removed entry is erased for good and does not
+  come back on restore.
+- **Logged for good.** Every removal (with a required reason), restoration and session edit is
+  written to a permanent moderation log (who, when, what, why) and to the security log.
+- **Sessions may be edited.** The super admin may overwrite a session's title, date, place,
+  neighborhood, purpose and map pin. Edits are logged; earlier values are not kept (owner
+  decision, 2026-12-14).
+- **Nobody edits a neighbor's words.** Moderation can hide a comment or reply, never change it.
+  Only its author may edit it (v1.3.0).
 
 Seed content is flagged
 `sample: true` and stays distinguishable from real contributions. Personal
@@ -119,4 +137,4 @@ This constitution supersedes ad-hoc practice. Amendments require a short
 rationale appended to `handoff.md` and a version bump below. Reviews check
 layering (II), prototype parity (I), the append-only rule (IV), and the security baseline (VII) first.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-14
+**Version**: 1.5.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-14

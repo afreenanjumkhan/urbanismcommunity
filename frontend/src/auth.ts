@@ -37,6 +37,12 @@ export const auth={
  visitSummaries:(days=30)=>authCall('/visit-summaries?days='+encodeURIComponent(String(days))),
  securityEvents:(limit=100)=>authCall('/security-events?limit='+encodeURIComponent(String(limit))),
  invite:(data:unknown)=>authCall('/members/invitations','POST',data),
+ // Moderation (spec 008), super admin only.
+ moderationItems:()=>authCall('/moderation/items'),
+ moderationActions:(limit=200)=>authCall('/moderation/actions?limit='+encodeURIComponent(String(limit))),
+ removeContent:(kind:string,id:string,reason:string)=>authCall('/moderation/removals','POST',{kind,id,reason}),
+ restoreContent:(kind:string,id:string)=>authCall('/moderation/restorations','POST',{kind,id}),
+ editSession:(id:string,patch:Record<string,unknown>)=>authCall('/sessions/'+encodeURIComponent(id),'PATCH',patch),
  // Members are addressed by an opaque id so emails never appear in URLs (spec 007 FR-051).
  revoke:async(emailOrId:string)=>{const list:{id:string;email:string}[]=await authCall('/members');const m=list.find(x=>x.id===emailOrId||x.email===emailOrId.trim().toLowerCase());if(!m)throw new Error('That board member was not found.');return authCall('/members/'+encodeURIComponent(m.id),'DELETE')}
 };

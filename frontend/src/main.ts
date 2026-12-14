@@ -9,7 +9,9 @@ if (api.enabled) {
     read: api.state, entries: api.entries, journal: api.journal, addNote: api.createEntry, createSession: api.createSession,
     activate: auth.activate, login: auth.login, logout: auth.logout, me: auth.me,
     requestAccess: auth.requestAccess, accessRequests: auth.accessRequests, decideRequest: auth.decideRequest, securityEvents: auth.securityEvents, visitSummaries: auth.visitSummaries,
-    members: auth.members, invite: auth.invite, revoke: auth.revoke
+    members: auth.members, invite: auth.invite, revoke: auth.revoke,
+    moderationItems: auth.moderationItems, moderationActions: auth.moderationActions, removeContent: auth.removeContent,
+    restoreContent: auth.restoreContent, editSession: auth.editSession
   }});
   document.body.dataset.connected = 'true';
   window.dispatchEvent(new Event('borough:connected'));

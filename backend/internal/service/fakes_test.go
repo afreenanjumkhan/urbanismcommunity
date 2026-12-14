@@ -20,10 +20,12 @@ type memRepos struct {
 	likes     map[string]map[string]bool
 	journal   []domain.JournalPost
 	recs      []domain.Recording
+	modLog    []domain.ModerationAction
+	removed   map[string]bool // kind/id
 }
 
 func newMem() *memRepos {
-	return &memRepos{votes: map[string]map[string]int{}, likes: map[string]map[string]bool{}}
+	return &memRepos{votes: map[string]map[string]int{}, likes: map[string]map[string]bool{}, removed: map[string]bool{}}
 }
 
 func (m *memRepos) List(ctx context.Context) ([]domain.Session, error) {
@@ -52,6 +54,52 @@ func (m *memRepos) Create(ctx context.Context, s *domain.Session) error {
 	}
 	m.sessions = append(m.sessions, *s)
 	return nil
+}
+
+func (m *memRepos) Update(ctx context.Context, s *domain.Session) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.sessions {
+		if m.sessions[i].ID == s.ID {
+			m.sessions[i] = *s
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
+
+type moderationAdapter struct{ *memRepos }
+
+func (a moderationAdapter) change(x domain.ModerationAction, remove bool) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	key := x.Kind + "/" + x.TargetID
+	if a.removed[key] == remove {
+		return domain.ErrConflict
+	}
+	a.removed[key] = remove
+	a.modLog = append(a.modLog, x)
+	return nil
+}
+func (a moderationAdapter) Remove(ctx context.Context, x domain.ModerationAction) error {
+	return a.change(x, true)
+}
+func (a moderationAdapter) Restore(ctx context.Context, x domain.ModerationAction) error {
+	return a.change(x, false)
+}
+func (a moderationAdapter) Record(ctx context.Context, x domain.ModerationAction) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.modLog = append(a.modLog, x)
+	return nil
+}
+func (a moderationAdapter) Items(ctx context.Context) ([]domain.ModerationItem, error) {
+	return []domain.ModerationItem{}, nil
+}
+func (a moderationAdapter) Actions(ctx context.Context, limit int) ([]domain.ModerationAction, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]domain.ModerationAction(nil), a.modLog...), nil
 }
 
 func (m *memRepos) listEntries(sessionID string) []domain.Entry {
@@ -228,6 +276,7 @@ func (m *memRepos) all() domain.Repositories {
 		Reactions:  reactionAdapter{m},
 		Journal:    journalAdapter{m},
 		Recordings: recordingAdapter{m},
+		Moderation: moderationAdapter{m},
 	}
 }
 

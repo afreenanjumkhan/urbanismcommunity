@@ -12,6 +12,8 @@ type SessionRepository interface {
 	List(ctx context.Context) ([]Session, error)
 	GetByCode(ctx context.Context, code string) (*Session, error)
 	Create(ctx context.Context, s *Session) error
+	// Update overwrites the editable details of an active session (spec 008).
+	Update(ctx context.Context, s *Session) error
 }
 
 type EntryRepository interface {
@@ -49,6 +51,16 @@ type ReactionRepository interface {
 	Remove(ctx context.Context, r Reaction) error
 }
 
+// ModerationRepository hides and restores content and keeps the permanent moderation log.
+// Remove and Restore record their own log line in the same transaction.
+type ModerationRepository interface {
+	Remove(ctx context.Context, a ModerationAction) error
+	Restore(ctx context.Context, a ModerationAction) error
+	Record(ctx context.Context, a ModerationAction) error
+	Items(ctx context.Context) ([]ModerationItem, error)
+	Actions(ctx context.Context, limit int) ([]ModerationAction, error)
+}
+
 type JournalRepository interface {
 	List(ctx context.Context) ([]JournalPost, error)
 }
@@ -63,4 +75,5 @@ type Repositories struct {
 	Reactions  ReactionRepository
 	Journal    JournalRepository
 	Recordings RecordingRepository
+	Moderation ModerationRepository
 }

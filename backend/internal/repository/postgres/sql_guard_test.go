@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/starman011/urbanism/backend/internal/domain"
 )
 
 // TestSQLIsNeverBuiltFromInput fails the build when a query string is assembled from
@@ -108,4 +110,11 @@ func constantSQL(e ast.Expr, consts map[string]bool, body *ast.BlockStmt) bool {
 		return assigned > 0 && ok
 	}
 	return false
+}
+
+// The public notice in SQL must match the domain constant the rest of the code uses.
+func TestRemovalNoticeMatchesDomain(t *testing.T) {
+	if removalNotice != domain.RemovalNotice || removalAuthor != domain.RemovalAuthor {
+		t.Fatalf("SQL notice %q/%q differs from domain %q/%q", removalNotice, removalAuthor, domain.RemovalNotice, domain.RemovalAuthor)
+	}
 }

@@ -1315,10 +1315,13 @@
     const b=el('button','Administration'+(list.length?' ('+list.length+')':''),'primary');b.type='button';b.onclick=()=>adminDialog(list.length?'requests':'members');box.append(b);
     panel.append(box);
   }
+  let deskSeq=0;
   function deskDialog(title){
-    const dlg=el('dialog',null,'desk-dialog');dlg.setAttribute('aria-labelledby','desk-heading');
+    // Each dialog gets its own heading id, so stacked dialogs (Administration, then Edit session) keep their names.
+    const hid='desk-heading-'+(++deskSeq);
+    const dlg=el('dialog',null,'desk-dialog');dlg.setAttribute('aria-labelledby',hid);
     const close=el('button','×','dialog-close');close.setAttribute('aria-label','Close committee desk');close.onclick=()=>dlg.close();
-    const h=el('h2',title);h.id='desk-heading';
+    const h=el('h2',title);h.id=hid;
     dlg.append(close,el('div','B// COMMITTEE DESK','kicker'),h);dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();return dlg;
   }
   function requestAccessDialog(){
@@ -1340,7 +1343,7 @@
     const dlg=deskDialog('Administration');dlg.classList.add('wide');
     const tabs=el('div',null,'admin-tabs');tabs.setAttribute('role','tablist');
     const body=el('div',null,'admin-body');body.setAttribute('role','tabpanel');
-    const views={members:['Members',renderMembers],invite:['Invite',renderInvite],requests:['Requests',renderRequests],log:['Security log',renderLog]};
+    const views={members:['Members',renderMembers],invite:['Invite',renderInvite],requests:['Requests',renderRequests],moderation:['Moderation',renderModeration],log:['Security log',renderLog]};
     const show=async key=>{
       tabs.querySelectorAll('button').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===key)));
       body.replaceChildren(el('p','Loading…'));
@@ -1401,8 +1404,91 @@
       row.dataset.email=r.email;row.append(actions,status);c.append(row);
     }
   }
+  // Moderation (spec 008): the super admin sees everything posted and can remove (hide) or restore
+  // it, and edit session details. Original text is shown here only; the public sees a notice.
+  const kindLabels={session:'Session',entry:'Comment',reply:'Reply',material:'Upload'};
+  const removalReasons=['Hateful, harassing or threatening','Spam or advertising','Shares personal information','Unsafe, illegal or explicit','Off-topic or duplicate','Other'];
+  const when=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleString();};
+  async function renderModeration(c){
+    c.append(el('p','Everything neighbors and the board have posted. Removing hides it from the public site at once: a short notice replaces a comment or reply, and sessions and uploads disappear. You can restore anything here. Voice-note audio is erased for good when its comment is removed. Nobody can edit what a neighbor wrote.','mod-intro'));
+    const bar=el('div',null,'mod-toolbar');
+    const pick=(label,opts)=>{const l=el('label',null,'mod-filter'),sel=el('select');l.append(el('span',label),sel);for(const [v,t] of opts){const o=el('option',t);o.value=v;sel.append(o);}return [l,sel];};
+    const [kindBox,kind]=pick('Show',[['all','Everything'],['entry','Comments'],['reply','Replies'],['material','Uploads'],['session','Sessions']]);
+    const [stateBox,state]=pick('Status',[['all','On the site and removed'],['shown','On the site'],['removed','Removed']]);
+    const searchBox=el('label',null,'mod-filter mod-search'),search=el('input');search.type='search';search.placeholder='Text, names or sessions';searchBox.append(el('span','Search'),search);
+    bar.append(kindBox,stateBox,searchBox);
+    const count=el('p',null,'mod-count');count.setAttribute('aria-live','polite');
+    const list=el('div',null,'mod-list');
+    const logBox=el('details',null,'mod-log'),logList=el('ol');logBox.append(el('summary','Moderation log'),logList);
+    c.append(bar,count,list,logBox);
+    let items=[],limit=60;
+    const load=async()=>{items=await window.boroughAPI.moderationItems();items.sort((a,b)=>String(b.created).localeCompare(String(a.created)));draw();};
+    const loadLog=async()=>{
+      const actions=await window.boroughAPI.moderationActions(100).catch(()=>[]);
+      logList.replaceChildren(...(actions.length?actions.map(a=>{const li=el('li');
+        li.append(el('time',when(a.at)),el('strong',{remove:'Removed',restore:'Restored',edit:'Edited'}[a.action]||a.action),el('span',(kindLabels[a.kind]||a.kind).toLowerCase()+' '+a.targetId),el('span',a.actor,'mod-actor'));
+        if(a.reason)li.append(el('span','Reason: '+a.reason,'mod-reason'));if(a.detail)li.append(el('span',a.detail,'mod-reason'));return li;}):[el('li','No moderation yet.')]));
+    };
+    const afterChange=async(it,removed)=>{
+      try{if(it.kind==='session'){if(removed)registry.delete(it.sessionCode);}else if(it.kind==='entry'&&removed)pinsFor(it.sessionCode)?.delete?.(it.id);}catch{}
+      await load();await loadLog();
+    };
+    function row(it){
+      const art=el('article',null,'mod-row');art.dataset.kind=it.kind;if(it.removed)art.dataset.removed='true';
+      const head=el('div',null,'mod-head');
+      const badge=el('span',kindLabels[it.kind]||it.kind,'mod-kind');
+      const where=el('a',it.sessionTitle||it.sessionCode,'mod-session');where.href='#/sessions/'+encodeURIComponent(it.sessionCode);
+      head.append(badge,where,el('time',when(it.created)));
+      art.append(head);
+      if(it.author)art.append(el('p',it.author,'mod-author'));
+      art.append(el('p',it.text||'(no text)','mod-text'));
+      if(it.extra)art.append(el('p',it.extra,'mod-extra'));
+      if(it.removed){const r=el('p',null,'mod-removed');r.append(uiIcon('info'),el('span','Removed'+(it.removedBy?' by '+it.removedBy:'')+' on '+when(it.removedAt)+(it.reason?'. Reason: '+it.reason:'')));art.append(r);}
+      const actions=el('div',null,'mod-actions'),status=el('p',null,'mod-status');status.setAttribute('role','status');
+      const btn=(label,cls,fn)=>{const b=el('button',label,cls);b.type='button';b.onclick=fn;actions.append(b);return b;};
+      if(it.removed){
+        btn('Restore','outline',async e=>{e.currentTarget.disabled=true;try{await window.boroughAPI.restoreContent(it.kind,it.id);await afterChange(it,false);}catch(error){status.textContent=error.message;e.currentTarget.disabled=false;}});
+      }else{
+        if(it.kind==='session')btn('Edit session','outline',async()=>{
+          let s=registry.get(it.sessionCode);
+          if(!s||s.id!==it.id){try{s=(await window.boroughAPI.read()).sessions.find(x=>x.id===it.id);}catch{}}
+          if(!s){status.textContent='This session could not be loaded. Refresh and try again.';return;}
+          createSessionDialog(s,()=>afterChange(it,false));
+        });
+        const remove=btn('Remove','danger',()=>{
+          remove.hidden=true;
+          const form=el('form',null,'mod-remove');
+          const reasonBox=el('label',null,'mod-filter'),reason=el('select');reasonBox.append(el('span','Reason'),reason);
+          for(const r of removalReasons){const o=el('option',r);o.value=r;reason.append(o);}
+          const noteBox=el('label',null,'mod-filter'),note=el('input');note.maxLength=200;note.placeholder='Optional note for the log';noteBox.append(el('span','Note'),note);
+          reason.onchange=()=>{note.required=reason.value==='Other';note.placeholder=note.required?'Say why (required)':'Optional note for the log';};
+          const go=el('button','Remove from the site','danger');const cancel=el('button','Cancel','outline');cancel.type='button';
+          cancel.onclick=()=>{form.remove();remove.hidden=false;};
+          form.append(reasonBox,noteBox,go,cancel);
+          form.onsubmit=async e=>{e.preventDefault();go.disabled=true;
+            const why=reason.value==='Other'?note.value.trim():reason.value+(note.value.trim()?': '+note.value.trim():'');
+            try{await window.boroughAPI.removeContent(it.kind,it.id,why);await afterChange(it,true);}
+            catch(error){status.textContent=error.message;go.disabled=false;}};
+          actions.after(form);reason.focus();
+        });
+      }
+      art.append(actions,status);return art;
+    }
+    function draw(){
+      const q=search.value.trim().toLowerCase();
+      const shown=items.filter(it=>(kind.value==='all'||it.kind===kind.value)&&(state.value==='all'||(state.value==='removed')===!!it.removed)&&
+        (!q||[it.text,it.author,it.sessionTitle,it.sessionCode,it.extra,it.reason].some(v=>String(v||'').toLowerCase().includes(q))));
+      const removedCount=items.filter(it=>it.removed).length;
+      count.textContent=shown.length+' of '+items.length+' items'+(removedCount?' · '+removedCount+' removed':'');
+      list.replaceChildren(...shown.slice(0,limit).map(row));
+      if(shown.length>limit){const more=el('button','Show more','outline mod-more');more.type='button';more.onclick=()=>{limit+=60;draw();};list.append(more);}
+      if(!shown.length)list.append(el('p','Nothing matches.','mod-empty'));
+    }
+    kind.onchange=state.onchange=()=>{limit=60;draw();};search.oninput=()=>{limit=60;draw();};
+    await load();loadLog();
+  }
   // Latest security events (spec 007 T057). Addresses are never stored, only daily network tokens.
-  const eventLabels={login:'Signed in',login_failed:'Failed sign-in',logout:'Signed out',activate:'Account activation',invite:'Invitation',revoke:'Access revoked',rate_limited:'Rate limit',access_request:'Access request',approve:'Request accepted',decline:'Request declined',role_change:'Role change',csp_violation:'Browser policy report',origin_denied:'Foreign site blocked'};
+  const eventLabels={moderate:'Moderation',login:'Signed in',login_failed:'Failed sign-in',logout:'Signed out',activate:'Account activation',invite:'Invitation',revoke:'Access revoked',rate_limited:'Rate limit',access_request:'Access request',approve:'Request accepted',decline:'Request declined',role_change:'Role change',csp_violation:'Browser policy report',origin_denied:'Foreign site blocked'};
   async function renderLog(c){
     const events=await window.boroughAPI.securityEvents(100);
     c.append(el('p','The latest 100 security events, newest first. Network codes change daily and cannot be turned back into an address.'));
@@ -1547,9 +1633,9 @@
       return {lat:c[1],lon:c[0],label,hood:typeof p.neighbourhood==='string'?p.neighbourhood.slice(0,80):''};
     }).filter(x=>x&&x.lat>40.45&&x.lat<40.95&&x.lon>-74.3&&x.lon<-73.65);
   }
-  function createSessionDialog(){
-    const dlg=deskDialog('Create New Session');dlg.classList.add('create-dialog');
-    dlg.append(el('p','Open a folder for a gathering. Say where it happens, what it is about, and when.','create-intro'));
+  function createSessionDialog(existing=null,onSaved=null){
+    const dlg=deskDialog(existing?'Edit session':'Create New Session');dlg.classList.add('create-dialog');
+    dlg.append(el('p',existing?'Change the details of '+existing.title+'. Comments, replies and uploads stay as they are. The change is logged.':'Open a folder for a gathering. Say where it happens, what it is about, and when.','create-intro'));
     const form=el('form');
     const input=(name,type='text',max=120,placeholder='')=>{const i=el('input');i.name=name;i.type=type;i.required=true;if(type!=='date')i.maxLength=max;if(placeholder)i.placeholder=placeholder;return i;};
 
@@ -1572,6 +1658,7 @@
       nearest.hidden=true;
       if(source==='tag'){say('pin','Pin at the centre of '+chosen+'. Drop it on the exact spot, or type the address below.');return;}
       if(source==='address')return;
+      if(source==='existing'){say('pin','Current pin. Drop it somewhere else or type an address to move it.');return;}
       say('pin','Pin dropped. Looking up the nearest address…');
       clearTimeout(reverseTimer);reverseAbort?.abort();
       reverseTimer=setTimeout(async()=>{
@@ -1639,10 +1726,15 @@
     const when=section(3,'When is it?','calendar');
     when.append(field('Session date','calendar',input('date','date')));
 
-    const submit=el('button',null,'primary create-submit');submit.append(uiIcon('folder'),'Create session folder');
+    const submit=el('button',null,'primary create-submit');submit.append(uiIcon('folder'),existing?'Save changes':'Create session folder');
     const out=el('output');out.setAttribute('role','status');
     form.append(where,what,when,submit);dlg.append(form,out);
-    requestAnimationFrame(()=>map.draw());
+    if(existing){
+      const set=(name,v)=>{const x=form.elements[name];if(x)x.value=v??'';};
+      set('neighborhood',existing.neighborhood);set('place',existing.place);set('title',existing.title);set('desc',existing.desc);set('date',existing.date);
+      count.textContent=desc.value.length+' / 2000';hoodAuto=false;placeAuto=false;markChip(existing.neighborhood);
+    }
+    requestAnimationFrame(()=>{map.draw();if(existing&&Number.isFinite(existing.mapLatitude)&&Number.isFinite(existing.mapLongitude))map.place(existing.mapLatitude,existing.mapLongitude,true,16,'existing');});
     form.onsubmit=async e=>{
       e.preventDefault();out.textContent='';
       if(!map.pin){out.textContent='Place the session on the map: choose a tag, pick an address suggestion, or click the map.';map.map.focus();return;}
@@ -1651,6 +1743,10 @@
       try{
         boardMember=await window.boroughAPI.me();
         if(!canCreate())throw new Error('Your committee access has expired. Sign in again.');
+        if(existing){
+          const updated=await window.boroughAPI.editSession(existing.id,{title:data.title,date:data.date,place:data.place,neighborhood:data.neighborhood,desc:data.desc,mapLatitude:map.pin[0],mapLongitude:map.pin[1]});
+          registry.set(updated.code,updated);dlg.close();if(onSaved)onSaved(updated);return;
+        }
         const id=crypto.randomUUID();
         const session=await window.boroughAPI.createSession({...data,mapLatitude:map.pin[0],mapLongitude:map.pin[1],id,code:'FN'+id.slice(0,8).toUpperCase(),endDate:data.date,tags:[],notes:[],options:[],art:'blocks',poll:''});
         registry.set(session.code,session);dlg.close();location.hash='/sessions/'+encodeURIComponent(session.code);

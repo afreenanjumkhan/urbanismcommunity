@@ -65,6 +65,7 @@ func (c *Controller) v2Routes(r chi.Router) {
 	r.Post("/sessions", c.createSession)
 	r.Route("/sessions/{sessionId}", func(r chi.Router) {
 		r.Get("/", c.getSessionV2)
+		r.Patch("/", c.editSession)
 		r.Get("/entries", c.listSessionEntries)
 		r.Post("/entries", c.createSessionEntry)
 		r.Get("/materials", c.listSessionMaterials)
@@ -94,6 +95,104 @@ func (c *Controller) v2Routes(r chi.Router) {
 	r.Post("/members/requests", c.requestAccess)
 	r.Get("/members/requests", c.listAccessRequests)
 	r.Patch("/members/requests/{requestId}", c.decideAccessRequest)
+
+	// Moderation (spec 008): super admin only.
+	r.Get("/moderation/items", c.moderationItems)
+	r.Get("/moderation/actions", c.moderationActions)
+	r.Post("/moderation/removals", c.moderate(true))
+	r.Post("/moderation/restorations", c.moderate(false))
+}
+
+// ---- moderation ----
+
+func (c *Controller) moderationItems(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	items, err := c.svc.Moderation.Items(r.Context(), u)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, items)
+}
+
+func (c *Controller) moderationActions(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	log, err := c.svc.Moderation.Actions(r.Context(), u, limit)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, log)
+}
+
+// moderate removes (hides) or restores one piece of content and records a security event.
+func (c *Controller) moderate(remove bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		u, err := c.identity(r)
+		if err != nil {
+			c.fail(w, r, err)
+			return
+		}
+		var in struct {
+			Kind   string `json:"kind"`
+			ID     string `json:"id"`
+			Reason string `json:"reason"`
+		}
+		if err := decode(r, &in); err != nil {
+			c.fail(w, r, err)
+			return
+		}
+		if !idPattern.MatchString(in.ID) {
+			c.fail(w, r, domain.Invalid("id is malformed"))
+			return
+		}
+		action := "restore"
+		if remove {
+			action = "remove"
+			err = c.svc.Moderation.Remove(r.Context(), u, in.Kind, in.ID, in.Reason)
+		} else {
+			err = c.svc.Moderation.Restore(r.Context(), u, in.Kind, in.ID, in.Reason)
+		}
+		c.event(r, "moderate", outcome(err), u.Email, in.Kind+":"+in.ID, action)
+		if err != nil {
+			c.fail(w, r, err)
+			return
+		}
+		writeJSON(w, 200, map[string]string{"kind": in.Kind, "id": in.ID, "status": map[bool]string{true: "removed", false: "restored"}[remove]})
+	}
+}
+
+func (c *Controller) editSession(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	id, ok := c.pathID(w, r, "sessionId")
+	if !ok {
+		return
+	}
+	var in service.SessionPatch
+	if err := decode(r, &in); err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	s, err := c.svc.Moderation.EditSession(r.Context(), u, id, in)
+	c.event(r, "moderate", outcome(err), u.Email, "session:"+id, "edit")
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, s)
 }
 
 // ---- sessions ----

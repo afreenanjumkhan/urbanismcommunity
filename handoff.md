@@ -530,3 +530,23 @@ Both run in CI.
 - Form hints now sit outside their labels and are linked with `aria-describedby`.
 - Browser tests use `ownNetwork(page)` from `env.ts` so sign-ins don't share a rate-limit bucket.
 - Tests replace GeoSearch with fixed replies, including a hostile label. The suite has 30 passed, 2 skipped.
+
+### 2026-12-14 (evening): super-admin moderation (spec 008, constitution v1.5.0)
+- Owner decisions:
+  - Removing hides content and can be restored. Voice-note audio is erased.
+  - The public sees a short notice in place of a removed comment or reply.
+  - Session edits overwrite the old details, and each edit is logged.
+- Amendment rationale: the owner must be able to take down unethical or harmful content. Hiding instead of deleting, a permanent log and an honest placeholder keep the record append-only in spirit (IV). No one can edit a neighbor's words.
+- Server:
+  - Migration 0009 adds `removed_at` columns and the `moderation_actions` table.
+  - Public SQL applies the notice and filters removed content.
+  - New `moderationRepo` and `ModerationService`.
+  - Routes: `PATCH /sessions/{id}`, `GET /moderation/items`, `POST /moderation/removals`, `POST /moderation/restorations`, `GET /moderation/actions`.
+- Website:
+  - Administration has a new Moderation tab: filters, Remove with a reason, Restore, Edit session (reuses the Create New Session form) and the log.
+  - Stacked dialogs now get unique heading ids.
+- Known limits:
+  - The compiled Assembly page still shows a Reply button under a removed comment; the server refuses the reply (404).
+  - Material files are kept in the uploader's browser (phase 1), so removal hides the listing only. There are no server bytes to erase.
+- Tests: Go all pass; Playwright 32 passed, 2 skipped. The HTML sinks check is unchanged (13).
+- Deploy order: Railway first (migration 0009), then Vercel.

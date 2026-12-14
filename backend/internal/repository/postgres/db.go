@@ -129,6 +129,7 @@ func (d *DB) Repositories() domain.Repositories {
 		Reactions:  &reactionRepo{d.pool},
 		Journal:    &journalRepo{d.pool},
 		Recordings: &recordingRepo{d.pool},
+		Moderation: &moderationRepo{d.pool},
 	}
 }
 

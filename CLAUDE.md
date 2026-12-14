@@ -60,6 +60,7 @@ Core v2 routes:
 - `PUT /sessions/{sessionId}/votes/me`
 - `POST /auth/tokens`
 - `GET /members`, which uses opaque ids and never emails in paths
+- Moderation (super admin, spec 008): `PATCH /sessions/{sessionId}`, `GET /moderation/items`, `POST /moderation/removals`, `POST /moderation/restorations` and `GET /moderation/actions`
 
 Header `X-Client-Id` (8–64 `[A-Za-z0-9_-]`) scopes votes and likes.
 

@@ -97,5 +97,10 @@ Spec 007 (FR-051 to FR-056). This applies to every endpoint under `/api`.
 | `PATCH /members/requests/{requestId}` | Body `{"status": ...}`, `approved` or `declined` (super admin) | — |
 | `GET /visit-summaries?days=` | Daily anonymous visit totals, no network tokens (super admin) | — |
 | `GET /security-events?limit=` | Latest security events, newest first (super admin, at most 500) | — |
+| `PATCH /sessions/{sessionId}` | Overwrite title, date, endDate, place, neighborhood, desc and map pin (super admin; logged) | — |
+| `GET /moderation/items` | Every session, entry, reply and material with original text and removal state (super admin) | — |
+| `POST /moderation/removals` | Body `{"kind","id","reason"}`; hides content, reason required; 409 if already removed (super admin) | — |
+| `POST /moderation/restorations` | Body `{"kind","id"}`; brings hidden content back; erased audio stays erased (super admin) | — |
+| `GET /moderation/actions?limit=` | Permanent moderation log, newest first (super admin, at most 500) | — |
 
 `GET /healthz` stays outside the versioned API for the platform's health checks.
