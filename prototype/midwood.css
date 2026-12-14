@@ -1939,3 +1939,12 @@ footer {
 .factlist dt { display:flex; align-items:center; gap:.45rem; white-space:nowrap; }
 .factlist dt .icon { flex:none; }
 @media (max-width:560px){ .factlist>div { grid-template-columns:1fr; gap:.2rem; } }
+
+/* Walk book tools: round colored icon buttons. The words stay as each button's name and tooltip. */
+.book-tools .walk-play,.book-tools .book-close { width:44px; height:44px; min-height:44px; padding:0; display:inline-grid; place-items:center; border-radius:50%; font-size:0; line-height:0; text-decoration:none; cursor:pointer; box-shadow:0 2px 5px #3b2d1f40; transition:transform .15s,filter .15s; }
+.book-tools .walk-play { background:#04676a; color:#fff; border:2px solid #fffaf0; }
+.book-tools .book-close { background:var(--red); color:#fff; border:2px solid #fffaf0; }
+.book-tools .walk-play .icon,.book-tools .book-close .icon { width:20px; height:20px; margin:0; color:#fff; stroke:currentColor; }
+.book-tools .walk-play:hover,.book-tools .book-close:hover { filter:brightness(1.12); transform:translateY(-1px); }
+.book-tools .walk-play:focus-visible,.book-tools .book-close:focus-visible { outline:3px solid #1d5fa8; outline-offset:2px; }
+.field-book .book-tools { gap:10px; }

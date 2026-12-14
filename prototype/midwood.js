@@ -568,7 +568,7 @@
   }
   function streetWalk(){
     return `<section id="neighborhood-walk" class="street-walk" inert aria-hidden="true" aria-label="Illustrated neighborhood walk">
-      <div class="walk-caption"><h1 class="open-book-title" tabindex="-1">Walk with an AIA Brooklyn member</h1><div class="book-tools"><button type="button" class="walk-play"></button><button type="button" class="book-close">Close book</button></div></div>
+      <div class="walk-caption"><h1 class="open-book-title" tabindex="-1">Walk with an AIA Brooklyn member</h1><div class="book-tools"><button type="button" class="walk-play"></button><button type="button" class="book-close" title="Close book">Close book</button></div></div>
       <div class="walk-viewport"><div class="walk-canvas"><div class="walk-elevation"><img src="${media}neighborhood-section.svg?v=39ef25bfa0" width="940" height="240" alt="An imagined Brooklyn block in sectional elevation, from a bench and shopfront across a street to a water tank and a cutaway meeting room.">
       <svg class="walk-atmosphere" viewBox="0 0 940 240" aria-hidden="true">
         <g class="walk-birds" fill="none" stroke="#586456" stroke-width="1.3" stroke-linecap="round">
@@ -594,7 +594,7 @@
     const elevation=canvas.querySelector('.walk-elevation');
     let at=-1, timer, strideTimer;
     function pause(){
-      clearInterval(timer);timer=undefined;play.textContent='Play walk';canvas.dataset.playing='false';
+      clearInterval(timer);timer=undefined;play.textContent='Play walk';play.title='Play walk';canvas.dataset.playing='false';
       dialog.querySelector('.welcome-reading').setAttribute('aria-live','polite');
     }
     function paintStop(at){
@@ -618,7 +618,7 @@
     }
     function start(){
       clearInterval(timer);
-      play.textContent='Pause walk';canvas.dataset.playing='true';
+      play.textContent='Pause walk';play.title='Pause walk';canvas.dataset.playing='true';
       dialog.querySelector('.welcome-reading').setAttribute('aria-live','off');
       timer=setInterval(()=>{
         if(document.hidden)return;
