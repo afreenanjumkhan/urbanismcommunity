@@ -1928,7 +1928,7 @@
     const h=section?tabs.find(([k])=>k===section)[1]:escape(s.title);
     main.innerHTML='<div class="wrap dossier"><nav class="trail" aria-label="Breadcrumb"><a href="#/home">Home</a> / <a href="#/sessions">Sessions</a> / <a href="'+root+'">'+escape(s.neighborhood)+'</a></nav>'+
       '<div class="dossier-bar"><div><span>'+escape(s.neighborhood)+'</span><strong>'+escape(s.title)+'</strong></div><a href="'+root+'" '+(section===''?'aria-current="page"':'')+'>About the session</a></div>'+folderNavigation(root,tabs,section)+'<div class="dossier-sheet"><h1 class="page-title">'+h+'</h1>'+
-      (section?inside:'<p class="lede">'+escape(s.desc)+'</p><dl class="factlist"><div><dt>Neighborhood</dt><dd>'+escape(s.neighborhood)+'</dd></div><div><dt>When</dt><dd>'+escape(s.date)+'</dd></div><div><dt>Where</dt><dd>'+escape(s.place)+'</dd></div></dl>')+'</div></div>';
+      (section?inside:'<p class="lede">'+escape(s.desc)+'</p><dl class="factlist"><div><dt>Neighborhood</dt><dd>'+escape(s.neighborhood)+'</dd></div><div><dt>When</dt><dd>'+escape(sessionDay(s.date).long||s.date)+'</dd></div><div><dt>Where</dt><dd>'+escape(s.place)+'</dd></div></dl>')+'</div></div>';
     if(section==='map')bindMap(detail);
     if(section==='fieldnotes' && !detail.startsWith('pin-'))bindForm(detail);
   }
@@ -2257,7 +2257,7 @@
     ['#content button','pin',/^Add to session map/],['#content button','save',/^Keep in my notepad/],['#content button','archive',/^Review for the/],
     ['#content button','download',/^Download/],['#content button','mail',/email draft/i],
     ['.photo-controls a,.page-turn a','left',/^Previous/],
-    ['.factlist dt','status',/^Status$/],['.factlist dt','calendar',/^When$/],['.factlist dt','pin',/^Where$/],
+    ['.factlist dt','status',/^Status$/],['.factlist dt','calendar',/^When$/],['.factlist dt','pin',/^Where$/],['.factlist dt','map',/^Neighborhood$/],
     ['.factlist dt','users',/^Assembly$/],['.factlist dt','walk',/^Fieldwork$/],['.factlist dt','idea',/^Lab$/]
   ];
   const endIcons = [

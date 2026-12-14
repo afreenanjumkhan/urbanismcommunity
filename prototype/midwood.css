@@ -548,8 +548,9 @@ footer {
   border-top: 1px solid var(--rule);
   padding: .65rem 0;
   display: grid;
-  grid-template-columns: 6.5rem 1fr;
-  gap: .75rem;
+  grid-template-columns: 11rem 1fr;
+  gap: 1.25rem;
+  align-items: baseline;
 }
 
 .factlist dd {
@@ -1933,3 +1934,8 @@ footer {
 #projector-map .pin-map-controls button { width:clamp(30px,2.2vw,44px); height:clamp(30px,2.2vw,44px); }
 @media (max-width:560px){ .survey-map.live .pin-map-controls button { width:36px; height:36px; } }
 .survey-map.live .pin-map-credit { z-index:4; font-size:clamp(.6rem,.6vw,.75rem); }
+
+/* Session facts: icon and label on one line, values in one aligned column. */
+.factlist dt { display:flex; align-items:center; gap:.45rem; white-space:nowrap; }
+.factlist dt .icon { flex:none; }
+@media (max-width:560px){ .factlist>div { grid-template-columns:1fr; gap:.2rem; } }
