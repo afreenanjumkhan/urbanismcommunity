@@ -1423,7 +1423,7 @@
   // Session creation (spec 002): where, what and when, with neighborhood geo tags and a pin map
   // instead of typed coordinates. Built with DOM calls; tiles come from the OpenStreetMap server the
   // CSP already allows.
-  const iconPaths={pin:'M12 21s-6.5-6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',search:'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',title:'M5 6h14M12 6v13M9 19h6',calendar:'M4 6.5h16V20H4zM4 10.5h16M8 3.5v5M16 3.5v5',venue:'M3.5 20V9.5L12 4l8.5 5.5V20M9.5 20v-5.5h5V20M2 20h20',purpose:'M4 5h16v11H10l-6 4.5z',folder:'M3 6.5h6.5l2 2.5H21v10.5H3z',tag:'M3.5 12.5V3.5h9l8.5 8.5-9 9zM8 8h.01',plus:'M12 5v14M5 12h14',minus:'M5 12h14',info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01'};
+  const iconPaths={pin:'M12 21s-6.5-6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',search:'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',title:'M5 6h14M12 6v13M9 19h6',calendar:'M4 6.5h16V20H4zM4 10.5h16M8 3.5v5M16 3.5v5',venue:'M3.5 20V9.5L12 4l8.5 5.5V20M9.5 20v-5.5h5V20M2 20h20',purpose:'M4 5h16v11H10l-6 4.5z',folder:'M3 6.5h6.5l2 2.5H21v10.5H3z',tag:'M3.5 12.5V3.5h9l8.5 8.5-9 9zM8 8h.01',plus:'M12 5v14M5 12h14',minus:'M5 12h14',info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01',target:'M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22M12 13.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z',home:'M3.5 11.5 12 4l8.5 7.5M6 9.8V20h12V9.8'};
   function uiIcon(name,cls='ui-icon'){
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
     svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class',cls);
@@ -1432,35 +1432,92 @@
   // Approximate neighborhood centres; the pin can be moved on the map afterwards.
   const brooklynTags=[['Bay Ridge',40.6262,-74.0300],['Bedford-Stuyvesant',40.6872,-73.9418],['Bensonhurst',40.6047,-73.9937],['Boerum Hill',40.6848,-73.9840],['Borough Park',40.6331,-73.9969],['Brighton Beach',40.5776,-73.9614],['Brooklyn Heights',40.6959,-73.9936],['Brownsville',40.6618,-73.9118],['Bushwick',40.6944,-73.9213],['Canarsie',40.6402,-73.9060],['Carroll Gardens',40.6795,-73.9991],['Clinton Hill',40.6897,-73.9661],['Cobble Hill',40.6865,-73.9962],['Coney Island',40.5755,-73.9707],['Crown Heights',40.6694,-73.9422],['Cypress Hills',40.6826,-73.8738],['Ditmas Park',40.6409,-73.9614],['Downtown Brooklyn',40.6928,-73.9857],['DUMBO',40.7033,-73.9881],['Dyker Heights',40.6215,-74.0095],['East Flatbush',40.6531,-73.9300],['East New York',40.6663,-73.8826],['Flatbush',40.6409,-73.9575],['Flatlands',40.6232,-73.9324],['Fort Greene',40.6888,-73.9764],['Gowanus',40.6733,-73.9903],['Gravesend',40.5976,-73.9750],['Greenpoint',40.7300,-73.9540],['Kensington',40.6393,-73.9727],['Marine Park',40.6096,-73.9289],['Midwood',40.6204,-73.9600],['Mill Basin',40.6085,-73.9110],['Park Slope',40.6710,-73.9814],['Prospect Heights',40.6775,-73.9692],['Prospect Lefferts Gardens',40.6590,-73.9518],['Red Hook',40.6755,-74.0100],['Sheepshead Bay',40.5865,-73.9440],['Sunset Park',40.6455,-74.0124],['Williamsburg',40.7081,-73.9571],['Windsor Terrace',40.6538,-73.9757]];
   function pinMap(onChange){
-    const T=256,H=250,tx=(lon,n)=>(lon+180)/360*n,ty=(lat,n)=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n;
+    const T=256,MINZ=10,MAXZ=18,clampZ=z=>Math.max(MINZ,Math.min(MAXZ,z));
+    const tx=(lon,n)=>(lon+180)/360*n,ty=(lat,n)=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n;
     const lonOf=(x,n)=>x/n*360-180,latOf=(y,n)=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
-    const view={lat:40.6501,lon:-73.9496,zoom:12},state={pin:null};
-    const box=el('div',null,'pin-map'),tiles=el('div',null,'pin-map-tiles'),marker=el('div',null,'pin-map-marker');
-    box.tabIndex=0;box.setAttribute('role','application');box.setAttribute('aria-label','Session map. Click to place the pin; arrow keys move it once placed.');
+    const home={lat:40.6501,lon:-73.9496,zoom:12},view={...home},state={pin:null};
+    const wrap=el('div',null,'pin-map-wrap'),box=el('div',null,'pin-map'),tiles=el('div',null,'pin-map-tiles'),marker=el('div',null,'pin-map-marker');
+    box.tabIndex=0;box.setAttribute('role','application');
+    box.setAttribute('aria-label','Session map. Drag to move, scroll or pinch to zoom, click to place the pin. Keyboard: arrow keys move the pin, plus and minus zoom.');
     marker.append(uiIcon('pin','pin-map-icon'));marker.hidden=true;
-    const zoom=el('div',null,'pin-map-zoom');
-    for(const [name,d,label] of [['plus',1,'Zoom in'],['minus',-1,'Zoom out']]){const b=el('button');b.type='button';b.setAttribute('aria-label',label);b.append(uiIcon(name));
-      b.onclick=e=>{e.stopPropagation();view.zoom=Math.max(11,Math.min(18,view.zoom+d));if(state.pin){view.lat=state.pin[0];view.lon=state.pin[1];}draw();};zoom.append(b);}
-    const credit=el('small',null,'pin-map-credit'),a=el('a','OpenStreetMap contributors');a.href='https://www.openstreetmap.org/copyright';credit.append('© ',a);
-    box.append(tiles,marker,zoom,credit);
+    const size=()=>[box.clientWidth||560,box.clientHeight||300];
+    // Map controls: zoom in, current level, zoom out, then centre on the pin and show all of Brooklyn.
+    const controls=el('div',null,'pin-map-controls'),level=el('span',null,'pin-map-level');level.setAttribute('aria-hidden','true');
+    const control=(name,label,fn)=>{const b=el('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.append(uiIcon(name));b.onclick=e=>{e.stopPropagation();fn();};return b;};
+    const zoomIn=control('plus','Zoom in',()=>zoomBy(1)),zoomOut=control('minus','Zoom out',()=>zoomBy(-1));
+    const toPin=control('target','Centre the map on the pin',()=>{if(state.pin){view.lat=state.pin[0];view.lon=state.pin[1];view.zoom=Math.max(view.zoom,15);draw();}});
+    const toHome=control('home','Show all of Brooklyn',()=>{Object.assign(view,home);draw();});
+    const zoomGroup=el('div',null,'pin-map-zoom');zoomGroup.append(zoomIn,level,zoomOut);
+    controls.append(zoomGroup,toPin,toHome);
+    const credit=el('small',null,'pin-map-credit'),a=el('a','OpenStreetMap contributors');a.href='https://www.openstreetmap.org/copyright';a.target='_blank';a.rel='noopener';credit.append('© ',a);
+    box.append(tiles,marker,controls,credit);
+    const hint=el('p',null,'pin-map-hint');hint.append(el('span','Drag to move'),el('span','Scroll, pinch or +/− to zoom'),el('span','Click to place the pin'));
+    wrap.append(box,hint);
+    const cache=new Map();
     function draw(){
-      const W=box.clientWidth||560,n=2**view.zoom,fx=tx(view.lon,n),fy=ty(view.lat,n);
-      const imgs=[];
+      const [W,H]=size(),n=2**view.zoom,fx=tx(view.lon,n),fy=ty(view.lat,n),keep=new Set();
       for(let x=Math.floor(fx-W/2/T);x<=Math.floor(fx+W/2/T);x++)for(let y=Math.floor(fy-H/2/T);y<=Math.floor(fy+H/2/T);y++){
-        if(y<0||y>=n)continue;const img=document.createElement('img');img.alt='';img.draggable=false;
-        img.src='https://tile.openstreetmap.org/'+view.zoom+'/'+(((x%n)+n)%n)+'/'+y+'.png';
-        img.style.left=(W/2+(x-fx)*T)+'px';img.style.top=(H/2+(y-fy)*T)+'px';imgs.push(img);
+        if(y<0||y>=n)continue;const key=view.zoom+'/'+(((x%n)+n)%n)+'/'+y;
+        let img=cache.get(key);
+        if(!img){img=document.createElement('img');img.alt='';img.draggable=false;img.src='https://tile.openstreetmap.org/'+key+'.png';cache.set(key,img);}
+        img.style.left=(W/2+(x-fx)*T)+'px';img.style.top=(H/2+(y-fy)*T)+'px';keep.add(img);
+        if(img.parentNode!==tiles)tiles.append(img);
       }
-      tiles.replaceChildren(...imgs);
+      for(const img of [...tiles.children])if(!keep.has(img))img.remove();
+      if(cache.size>400)for(const [k,img] of cache)if(!keep.has(img))cache.delete(k);
       marker.hidden=!state.pin;
       if(state.pin){marker.style.left=(W/2+(tx(state.pin[1],n)-fx)*T)+'px';marker.style.top=(H/2+(ty(state.pin[0],n)-fy)*T)+'px';}
+      level.textContent=String(view.zoom);zoomIn.disabled=view.zoom>=MAXZ;zoomOut.disabled=view.zoom<=MINZ;toPin.disabled=!state.pin;
     }
-    const place=(lat,lon,recentre,zoomTo)=>{state.pin=[+lat.toFixed(6),+lon.toFixed(6)];if(recentre){view.lat=lat;view.lon=lon;}if(zoomTo)view.zoom=zoomTo;draw();onChange(state.pin);};
-    const fromPixel=(px,py)=>{const W=box.clientWidth,n=2**view.zoom;return [latOf(ty(view.lat,n)+(py-H/2)/T,n),lonOf(tx(view.lon,n)+(px-W/2)/T,n)];};
-    box.addEventListener('click',e=>{if(e.target.closest('button,a'))return;const r=box.getBoundingClientRect();const [lat,lon]=fromPixel(e.clientX-r.left,e.clientY-r.top);place(lat,lon,false);});
-    box.addEventListener('keydown',e=>{const d={ArrowUp:[0,-12],ArrowDown:[0,12],ArrowLeft:[-12,0],ArrowRight:[12,0]}[e.key];if(!d||!state.pin)return;e.preventDefault();
-      const n=2**view.zoom,px=box.clientWidth/2+(tx(state.pin[1],n)-tx(view.lon,n))*T+d[0],py=H/2+(ty(state.pin[0],n)-ty(view.lat,n))*T+d[1];const [lat,lon]=fromPixel(px,py);place(lat,lon,false);});
-    return {box,draw,place,get pin(){return state.pin;}};
+    const fromPixel=(px,py)=>{const [W,H]=size(),n=2**view.zoom;return [latOf(ty(view.lat,n)+(py-H/2)/T,n),lonOf(tx(view.lon,n)+(px-W/2)/T,n)];};
+    const setCentre=(cx,cy)=>{const n=2**view.zoom;view.lon=lonOf(cx,n);view.lat=Math.max(-85,Math.min(85,latOf(Math.max(0,Math.min(n,cy)),n)));};
+    // Zoom so that the point under (px,py) stays under the cursor or fingers.
+    function zoomAt(z,px,py){
+      z=clampZ(z);if(z===view.zoom)return;const [W,H]=size();
+      if(px===undefined){px=W/2;py=H/2;}
+      const [lat,lon]=fromPixel(px,py);view.zoom=z;const n=2**z;setCentre(tx(lon,n)-(px-W/2)/T,ty(lat,n)-(py-H/2)/T);draw();
+    }
+    const zoomBy=d=>zoomAt(view.zoom+d);
+    const place=(lat,lon,recentre,zoomTo)=>{state.pin=[+lat.toFixed(6),+lon.toFixed(6)];if(zoomTo)view.zoom=clampZ(zoomTo);if(recentre){view.lat=lat;view.lon=lon;}draw();onChange(state.pin);};
+    const local=e=>{const r=box.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+    // Pointer gestures: one finger or the mouse drags, two fingers pinch, a tap or click places the pin.
+    const pointers=new Map();let drag=null,pinch=null;
+    box.addEventListener('pointerdown',e=>{
+      if(e.target.closest('button,a'))return;
+      box.setPointerCapture(e.pointerId);pointers.set(e.pointerId,local(e));
+      const n=2**view.zoom;
+      if(pointers.size===1)drag={start:local(e),cx:tx(view.lon,n),cy:ty(view.lat,n),moved:false};
+      if(pointers.size===2){const [p,q]=[...pointers.values()];pinch={dist:Math.hypot(p[0]-q[0],p[1]-q[1])||1,zoom:view.zoom};if(drag)drag.moved=true;}
+    });
+    box.addEventListener('pointermove',e=>{
+      if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,local(e));
+      if(pinch&&pointers.size>=2){const [p,q]=[...pointers.values()];const z=Math.round(pinch.zoom+Math.log2(Math.hypot(p[0]-q[0],p[1]-q[1])/pinch.dist));if(z!==view.zoom)zoomAt(z,(p[0]+q[0])/2,(p[1]+q[1])/2);return;}
+      if(!drag)return;const [x,y]=local(e),dx=x-drag.start[0],dy=y-drag.start[1];
+      if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+      if(!drag.moved){drag.moved=true;box.classList.add('dragging');}
+      setCentre(drag.cx-dx/T,drag.cy-dy/T);draw();
+    });
+    const end=e=>{
+      if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);
+      if(pointers.size<2)pinch=null;
+      if(pointers.size===0){
+        if(drag&&!drag.moved&&e.type==='pointerup'){const [x,y]=local(e),[lat,lon]=fromPixel(x,y);place(lat,lon,false);}
+        drag=null;box.classList.remove('dragging');
+      }else if(drag){drag.moved=true;const n=2**view.zoom;const [p]=[...pointers.values()];drag.start=p;drag.cx=tx(view.lon,n);drag.cy=ty(view.lat,n);}
+    };
+    box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
+    let lastWheel=0;
+    box.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-lastWheel<220||Math.abs(e.deltaY)<2)return;lastWheel=now;const [x,y]=local(e);zoomAt(view.zoom+(e.deltaY<0?1:-1),x,y);},{passive:false});
+    box.addEventListener('dblclick',e=>{if(e.target.closest('button,a'))return;e.preventDefault();const [x,y]=local(e);zoomAt(view.zoom+1,x,y);});
+    box.addEventListener('keydown',e=>{
+      if(e.key==='+'||e.key==='='){e.preventDefault();zoomBy(1);return;}
+      if(e.key==='-'||e.key==='_'){e.preventDefault();zoomBy(-1);return;}
+      const d={ArrowUp:[0,-12],ArrowDown:[0,12],ArrowLeft:[-12,0],ArrowRight:[12,0]}[e.key];if(!d)return;e.preventDefault();
+      const [W,H]=size(),n=2**view.zoom;
+      if(!state.pin){setCentre(tx(view.lon,n)+d[0]*4/T,ty(view.lat,n)+d[1]*4/T);draw();return;}
+      const px=W/2+(tx(state.pin[1],n)-tx(view.lon,n))*T+d[0],py=H/2+(ty(state.pin[0],n)-ty(view.lat,n))*T+d[1];const [lat,lon]=fromPixel(px,py);place(lat,lon,false);
+    });
+    return {box:wrap,map:box,draw,place,get pin(){return state.pin;}};
   }
   function field(labelText,iconName,control,hint){
     const label=el('label',null,'field'),head=el('span',null,'field-label');head.append(uiIcon(iconName),labelText);label.append(head);
@@ -1511,7 +1568,7 @@
     requestAnimationFrame(()=>map.draw());
     form.onsubmit=async e=>{
       e.preventDefault();out.textContent='';
-      if(!map.pin){out.textContent='Place the session on the map: choose a neighborhood tag or click the map.';map.box.focus();return;}
+      if(!map.pin){out.textContent='Place the session on the map: choose a neighborhood tag or click the map.';map.map.focus();return;}
       submit.disabled=true;
       const data=Object.fromEntries(new FormData(form));
       try{

@@ -514,3 +514,11 @@ Both run in CI.
   - What: title, and a purpose with a character counter.
   - When and where people meet: date and meeting place.
 - The pin's position is sent as `mapLatitude`/`mapLongitude`, so the API is unchanged. The new icon helper is `uiIcon`, because `icon()` already exists further down `midwood.js`. New test `create-session.spec.ts`. The local suite has 29 passed, 2 skipped.
+- Pin map controls:
+  - Drag to pan with pointer events; a tap or click still places the pin.
+  - Zoom by scroll wheel or trackpad (around the cursor), two-finger pinch, double-click, and the + and − keys.
+  - Zoom buttons with a level readout (10–18), "Centre the map on the pin", and "Show all of Brooklyn".
+  - A hint line under the map.
+- Tiles are cached and reused while dragging, so the map doesn't flicker.
+- Fixed an old `.desk-dialog form button` top margin that spaced out the tags and controls.
+- `create-session.spec.ts` now covers zoom buttons, wheel zoom, dragging without moving the pin, and centre-on-pin. The local suite has 30 passed, 2 skipped.

@@ -44,8 +44,27 @@ test("a board member places a new session with a geo tag and the pin map", async
   await expect(dlg.getByLabel("Neighborhood or location")).toHaveValue("Midwood");
   await expect(dlg.locator(".pin-status")).toContainText("Pin set in Midwood");
 
+  // Zoom controls and a drag: dragging moves the view, never the pin.
+  const level = dlg.locator(".pin-map-level");
+  await expect(level).toHaveText("15");
+  await dlg.getByRole("button", { name: "Zoom out" }).click();
+  await expect(level).toHaveText("14");
+  await dlg.getByRole("button", { name: "Zoom in" }).click();
+  await expect(level).toHaveText("15");
+  let box = (await dlg.locator(".pin-map").boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + 100);
+  await page.mouse.wheel(0, -200);
+  await expect(level).toHaveText("16");
+  await dlg.getByRole("button", { name: "Zoom out" }).click();
+  await page.mouse.move(box.x + 200, box.y + 150);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 80, box.y + 120, { steps: 6 });
+  await page.mouse.up();
+  await expect(dlg.locator(".pin-status")).toContainText("Pin set in Midwood");
+  await dlg.getByRole("button", { name: "Centre the map on the pin" }).click();
+
   // Clicking the map moves the pin a little east of the tag centre.
-  const box = (await dlg.locator(".pin-map").boundingBox())!;
+  box = (await dlg.locator(".pin-map").boundingBox())!;
   await page.mouse.click(box.x + box.width / 2 + 60, box.y + box.height / 2);
   await dlg.getByRole("button", { name: "Create session folder" }).click();
   await expect(page).toHaveURL(/#\/sessions\/FN[0-9A-F]{8}/);
