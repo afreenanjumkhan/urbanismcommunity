@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { V2, SITE_ORIGIN, requireWritableAPI } from "./env";
+import { V2, SITE_ORIGIN, requireWritableAPI, ownNetwork } from "./env";
 
 // Super-admin Administration dialog (spec 007 US2, US8): members, invitations, requests and the
 // security log in one place on the committee desk. Same local-only setup as auth.spec.ts.
@@ -17,6 +17,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 test("the super admin invites and lists board members and reviews requests in the Administration dialog", async ({ page }) => {
+  await ownNetwork(page);
   const invitee = `board-${Date.now()}@example.org`;
   await page.goto("/#/sessions");
   await page.getByRole("button", { name: "Committee sign-in" }).click();

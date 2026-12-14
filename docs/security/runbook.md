@@ -61,3 +61,13 @@ Two-step sign-in starts after Google sign-in exists (spec 007 FR-033, on hold by
 
 ## Revisit these when
 The committee grows, a second person deploys, or the site faces sustained abuse. At that point, reconsider off-site backups, Cloudflare in front of the API, and a log service with alerts.
+
+## Outside services the website talks to
+The CSP in `frontend/vercel.json` allows only these origins outside our own site and API:
+
+| Service | Used for | What it receives |
+|---|---|---|
+| `tile.openstreetmap.org` | Map images on session maps and the Create New Session pin map | Which map squares are viewed, and the viewer's IP address |
+| `geosearch.planninglabs.nyc` (NYC Planning GeoSearch, added 2026-12-14) | Address suggestions and the nearest address for a dropped pin, in Create New Session only | What a board member types as the meeting place, and where they drop the pin |
+
+The address lookup is used only by signed-in board members creating a session. Requests are sent without cookies or a referrer. Results are checked (NYC bounds, numeric coordinates) and shown as text only. If the service is down, the form still works: type the place and drop the pin by hand.

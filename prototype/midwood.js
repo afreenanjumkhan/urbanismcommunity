@@ -1478,7 +1478,7 @@
       const [lat,lon]=fromPixel(px,py);view.zoom=z;const n=2**z;setCentre(tx(lon,n)-(px-W/2)/T,ty(lat,n)-(py-H/2)/T);draw();
     }
     const zoomBy=d=>zoomAt(view.zoom+d);
-    const place=(lat,lon,recentre,zoomTo)=>{state.pin=[+lat.toFixed(6),+lon.toFixed(6)];if(zoomTo)view.zoom=clampZ(zoomTo);if(recentre){view.lat=lat;view.lon=lon;}draw();onChange(state.pin);};
+    const place=(lat,lon,recentre,zoomTo,source='map')=>{state.pin=[+lat.toFixed(6),+lon.toFixed(6)];if(zoomTo)view.zoom=clampZ(zoomTo);if(recentre){view.lat=lat;view.lon=lon;}draw();onChange(state.pin,source);};
     const local=e=>{const r=box.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
     // Pointer gestures: one finger or the mouse drags, two fingers pinch, a tap or click places the pin.
     const pointers=new Map();let drag=null,pinch=null;
@@ -1517,39 +1517,118 @@
       if(!state.pin){setCentre(tx(view.lon,n)+d[0]*4/T,ty(view.lat,n)+d[1]*4/T);draw();return;}
       const px=W/2+(tx(state.pin[1],n)-tx(view.lon,n))*T+d[0],py=H/2+(ty(state.pin[0],n)-ty(view.lat,n))*T+d[1];const [lat,lon]=fromPixel(px,py);place(lat,lon,false);
     });
-    return {box:wrap,map:box,draw,place,get pin(){return state.pin;}};
+    return {box:wrap,map:box,draw,place,get pin(){return state.pin;},get centre(){return [view.lat,view.lon];}};
   }
+  let fieldSeq=0;
   function field(labelText,iconName,control,hint){
-    const label=el('label',null,'field'),head=el('span',null,'field-label');head.append(uiIcon(iconName),labelText);label.append(head);
-    if(hint)label.append(el('span',hint,'field-hint'));
-    label.append(control);return label;
+    const box=el('div',null,'field'),target=control.matches('input,textarea,select')?control:control.querySelector('input,textarea,select');
+    target.id=target.id||'create-field-'+(++fieldSeq);
+    const label=el('label',null,'field-label');label.htmlFor=target.id;label.append(uiIcon(iconName),labelText);box.append(label);
+    if(hint){const h=el('span',hint,'field-hint');h.id=target.id+'-hint';target.setAttribute('aria-describedby',h.id);box.append(h);}
+    box.append(control);return box;
   }
   function section(num,title,iconName){
     const fs=el('fieldset',null,'create-step'),lg=el('legend');lg.append(el('span',String(num),'step-num'),uiIcon(iconName),title);fs.append(lg);return fs;
   }
+  // Address lookup (NYC Planning GeoSearch, no key, CORS-enabled). Only board members creating a
+  // session use it; it receives what they type and where they drop the pin. Results are validated
+  // and shown as text only.
+  const geoSearchURL='https://geosearch.planninglabs.nyc/v2/';
+  const titleCase=t=>t.toLowerCase().replace(/(^|[\s\-\/(])([a-z])/g,(m,p,c)=>p+c.toUpperCase());
+  function geoLabel(p){const name=typeof p.name==='string'?titleCase(p.name):'',borough=typeof p.borough==='string'?p.borough:'';return (name+(borough&&!name.includes(borough)?', '+borough:'')).slice(0,120);}
+  async function geoLookup(path,params,signal){
+    const r=await fetch(geoSearchURL+path+'?'+new URLSearchParams(params),{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!r.ok)throw new Error('Address lookup failed ('+r.status+')');
+    const j=await r.json();
+    return (Array.isArray(j?.features)?j.features:[]).map(ft=>{
+      const c=ft?.geometry?.coordinates,p=ft?.properties||{};
+      if(!Array.isArray(c)||c.length<2||!Number.isFinite(c[0])||!Number.isFinite(c[1]))return null;
+      const label=geoLabel(p);if(!label)return null;
+      return {lat:c[1],lon:c[0],label,hood:typeof p.neighbourhood==='string'?p.neighbourhood.slice(0,80):''};
+    }).filter(x=>x&&x.lat>40.45&&x.lat<40.95&&x.lon>-74.3&&x.lon<-73.65);
+  }
   function createSessionDialog(){
     const dlg=deskDialog('Create New Session');dlg.classList.add('create-dialog');
-    dlg.append(el('p','Open a folder for a gathering. Tag where it happens, say what it is about, and add when and where people meet.','create-intro'));
+    dlg.append(el('p','Open a folder for a gathering. Say where it happens, what it is about, and when.','create-intro'));
     const form=el('form');
     const input=(name,type='text',max=120,placeholder='')=>{const i=el('input');i.name=name;i.type=type;i.required=true;if(type!=='date')i.maxLength=max;if(placeholder)i.placeholder=placeholder;return i;};
 
     const where=section(1,'Where is it?','pin');
-    const hood=input('neighborhood','text',120,'Search neighborhoods or type a place');hood.autocomplete='off';
+    const hood=input('neighborhood','text',120,'Search neighborhoods or type one');hood.autocomplete='off';
     const searchWrap=el('div',null,'input-with-icon');searchWrap.append(uiIcon('search'),hood);
-    where.append(field('Neighborhood or location','tag',searchWrap,'Pick a geo tag below, or type your own place and click the map.'));
     const chips=el('div',null,'geo-tags');chips.setAttribute('role','group');chips.setAttribute('aria-label','Brooklyn neighborhood tags');
+    // Meeting place or address: linked to the pin both ways.
+    const place=input('place','text',120,'Type an address or place, e.g. 975 East 16th Street');
+    place.autocomplete='off';place.setAttribute('role','combobox');place.setAttribute('aria-autocomplete','list');place.setAttribute('aria-expanded','false');
+    const list=el('ul',null,'geo-suggest');list.id='geo-suggest-list';list.setAttribute('role','listbox');list.setAttribute('aria-label','Address suggestions');list.hidden=true;place.setAttribute('aria-controls',list.id);
+    const placeWrap=el('div',null,'input-with-icon combo');placeWrap.append(uiIcon('venue'),place,list);
+    const nearest=el('div',null,'geo-nearest');nearest.hidden=true;
     const status=el('p',null,'pin-status');status.setAttribute('aria-live','polite');
-    let chosen=null;
-    const map=pinMap(pin=>{status.replaceChildren(uiIcon('pin'),el('span','Pin set'+(chosen?' in '+chosen:'')+'. Click the map to move it.'));status.classList.add('set');});
-    status.append(uiIcon('info'),el('span','No pin yet. Choose a tag or click the map.'));
+    const say=(iconName,text,set=true)=>{status.replaceChildren(uiIcon(iconName),el('span',text));status.classList.toggle('set',set);};
+    let chosen=null,hoodAuto=true,placeAuto=true,suggestAbort=null,reverseAbort=null,suggestTimer=0,reverseTimer=0,options=[],active=-1;
+    const markChip=name=>{chosen=null;for(const x of chipButtons){const on=!!name&&x.dataset.name===name.toLowerCase();x.setAttribute('aria-pressed',String(on));if(on)chosen=x.dataset.label;}};
+    const fillHood=h=>{if(!h||!(hoodAuto||!hood.value.trim()))return;const tag=brooklynTags.find(([n])=>n.toLowerCase()===h.toLowerCase());hood.value=tag?tag[0]:h;hoodAuto=true;markChip(hood.value);};
+    const map=pinMap((pin,source)=>{
+      nearest.hidden=true;
+      if(source==='tag'){say('pin','Pin at the centre of '+chosen+'. Drop it on the exact spot, or type the address below.');return;}
+      if(source==='address')return;
+      say('pin','Pin dropped. Looking up the nearest address…');
+      clearTimeout(reverseTimer);reverseAbort?.abort();
+      reverseTimer=setTimeout(async()=>{
+        reverseAbort=new AbortController();
+        try{
+          const [hit]=await geoLookup('reverse',{'point.lat':pin[0],'point.lon':pin[1],size:1},reverseAbort.signal);
+          if(!hit){say('pin','Pin dropped. No address nearby; type the meeting place yourself.');return;}
+          fillHood(hit.hood);
+          if(placeAuto||!place.value.trim()){place.value=hit.label;placeAuto=true;say('pin','Pin dropped near '+hit.label+'.');}
+          else{
+            say('pin','Pin dropped. Your meeting place text is kept.');
+            const use=el('button','Use this address','outline');use.type='button';use.onclick=()=>{place.value=hit.label;placeAuto=true;nearest.hidden=true;say('pin','Pin dropped near '+hit.label+'.');};
+            const t=el('span');t.append(uiIcon('pin'),el('span','Nearest address: '+hit.label));nearest.replaceChildren(t,use);nearest.hidden=false;
+          }
+        }catch(error){if(error.name!=='AbortError')say('info','Pin dropped. Address lookup is unavailable right now; type the meeting place yourself.');}
+      },350);
+    });
+    say('info','No pin yet. Choose a tag, type an address, or click the map.',false);
     const chipButtons=brooklynTags.map(([name,lat,lon])=>{const b=el('button',null,'geo-tag');b.type='button';b.setAttribute('aria-pressed','false');b.append(uiIcon('pin'),name);
-      b.onclick=()=>{chipButtons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));chosen=name;hood.value=name;map.place(lat,lon,true,15);};b.dataset.name=name.toLowerCase();return b;});
+      b.dataset.name=name.toLowerCase();b.dataset.label=name;
+      b.onclick=()=>{markChip(name);hood.value=name;hoodAuto=true;map.place(lat,lon,true,15,'tag');};return b;});
     chips.append(...chipButtons);
-    hood.addEventListener('input',()=>{const q=hood.value.trim().toLowerCase();let shown=0;
+    hood.addEventListener('input',()=>{hoodAuto=false;const q=hood.value.trim().toLowerCase();let shown=0;
       for(const b of chipButtons){const show=!q||b.dataset.name.includes(q)||b.getAttribute('aria-pressed')==='true';b.hidden=!show;if(show)shown++;}
-      if(chosen&&hood.value!==chosen){chosen=null;chipButtons.forEach(x=>x.setAttribute('aria-pressed','false'));}
-      chips.dataset.empty=shown?'':'No matching tag. Keep your place name and click the map to set the pin.';});
-    where.append(chips,map.box,status);
+      if(chosen&&hood.value!==chosen)markChip(null);
+      chips.dataset.empty=shown?'':'No matching tag. Keep your neighborhood name and place the pin with an address or the map.';});
+    // Suggestions as you type: pick one and the pin moves there.
+    const closeList=()=>{list.hidden=true;place.setAttribute('aria-expanded','false');place.removeAttribute('aria-activedescendant');active=-1;};
+    const highlight=i=>{active=i;[...list.children].forEach((li,k)=>li.setAttribute('aria-selected',String(k===i)));if(i>=0)place.setAttribute('aria-activedescendant',list.children[i].id);};
+    const choose=hit=>{place.value=hit.label;placeAuto=true;closeList();nearest.hidden=true;fillHood(hit.hood);map.place(hit.lat,hit.lon,true,17,'address');say('pin','Pin set at '+hit.label+'.');};
+    place.addEventListener('input',()=>{
+      placeAuto=!place.value.trim();nearest.hidden=true;
+      clearTimeout(suggestTimer);suggestAbort?.abort();
+      const q=place.value.trim();if(q.length<3){closeList();return;}
+      suggestTimer=setTimeout(async()=>{
+        suggestAbort=new AbortController();const [lat,lon]=map.pin||map.centre;
+        try{
+          options=(await geoLookup('autocomplete',{text:q,'focus.point.lat':lat,'focus.point.lon':lon,size:6},suggestAbort.signal)).slice(0,6);
+          if(document.activeElement!==place)return;
+          list.replaceChildren(...options.map((hit,k)=>{const li=el('li');li.id='geo-suggest-'+k;li.setAttribute('role','option');li.append(uiIcon('pin'),el('span',hit.label));
+            if(hit.hood)li.append(el('small',hit.hood));li.addEventListener('mousedown',e=>{e.preventDefault();choose(hit);});return li;}));
+          if(!options.length){const li=el('li','No matching address. Keep your text and drop the pin on the map.','geo-suggest-empty');list.replaceChildren(li);}
+          list.hidden=false;place.setAttribute('aria-expanded','true');highlight(-1);
+        }catch(error){if(error.name!=='AbortError'){list.replaceChildren(el('li','Address lookup is unavailable right now. Drop the pin on the map instead.','geo-suggest-empty'));list.hidden=false;}}
+      },250);
+    });
+    place.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();closeList();return;}
+      if(list.hidden||!options.length)return;
+      if(e.key==='ArrowDown'){e.preventDefault();highlight((active+1)%options.length);}
+      else if(e.key==='ArrowUp'){e.preventDefault();highlight((active-1+options.length)%options.length);}
+      else if(e.key==='Enter'&&active>=0){e.preventDefault();choose(options[active]);}
+    });
+    place.addEventListener('blur',()=>setTimeout(closeList,120));
+    const credit=el('small',null,'geo-credit');const ca=el('a','NYC Planning GeoSearch');ca.href='https://geosearch.planninglabs.nyc/';ca.target='_blank';ca.rel='noopener';credit.append('Address suggestions: ',ca);
+    where.append(field('Neighborhood','tag',searchWrap,'Pick a geo tag, or type a neighborhood name.'),chips,
+      field('Meeting place or address','venue',placeWrap,'Type an address or place and pick a suggestion to move the pin. Drop the pin and the nearest address fills in.'),nearest,map.box,status,credit);
 
     const what=section(2,'What is it about?','title');
     const desc=el('textarea');desc.name='desc';desc.maxLength=2000;desc.required=true;desc.rows=4;desc.placeholder='The question or place the session explores, and what neighbors can bring.';
@@ -1557,10 +1636,8 @@
     const descField=field('Session purpose','purpose',desc);descField.append(count);
     what.append(field('Session title','title',input('title','text',120,'e.g. Avenue J at street level')),descField);
 
-    const when=section(3,'When and where do people meet?','calendar');
-    const row=el('div',null,'field-row');
-    row.append(field('Session date','calendar',input('date','date')),field('Meeting place','venue',input('place','text',120,'Venue or address, or "To be announced"')));
-    when.append(row);
+    const when=section(3,'When is it?','calendar');
+    when.append(field('Session date','calendar',input('date','date')));
 
     const submit=el('button',null,'primary create-submit');submit.append(uiIcon('folder'),'Create session folder');
     const out=el('output');out.setAttribute('role','status');
@@ -1568,7 +1645,7 @@
     requestAnimationFrame(()=>map.draw());
     form.onsubmit=async e=>{
       e.preventDefault();out.textContent='';
-      if(!map.pin){out.textContent='Place the session on the map: choose a neighborhood tag or click the map.';map.map.focus();return;}
+      if(!map.pin){out.textContent='Place the session on the map: choose a tag, pick an address suggestion, or click the map.';map.map.focus();return;}
       submit.disabled=true;
       const data=Object.fromEntries(new FormData(form));
       try{

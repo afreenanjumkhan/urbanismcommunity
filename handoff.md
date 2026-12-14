@@ -522,3 +522,11 @@ Both run in CI.
 - Tiles are cached and reused while dragging, so the map doesn't flicker.
 - Fixed an old `.desk-dialog form button` top margin that spaced out the tags and controls.
 - `create-session.spec.ts` now covers zoom buttons, wheel zoom, dragging without moving the pin, and centre-on-pin. The local suite has 30 passed, 2 skipped.
+- Create New Session, meeting place linked to the pin both ways:
+  - The meeting place moved into step 1 as "Meeting place or address".
+  - Address suggestions come from NYC Planning GeoSearch. Choosing one moves the pin (zoom 17) and fills the neighborhood and tag.
+  - Dropping the pin fills in the nearest address. If the board member typed their own venue name, it offers "Use this address" instead of overwriting.
+  - The CSP `connect-src` now includes `https://geosearch.planninglabs.nyc`, documented in the runbook under "Outside services".
+- Form hints now sit outside their labels and are linked with `aria-describedby`.
+- Browser tests use `ownNetwork(page)` from `env.ts` so sign-ins don't share a rate-limit bucket.
+- Tests replace GeoSearch with fixed replies, including a hostile label. The suite has 30 passed, 2 skipped.
