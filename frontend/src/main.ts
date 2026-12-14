@@ -8,7 +8,8 @@ if (api.enabled) {
   Object.assign(window, {boroughAPI: {
     read: api.state, entries: api.entries, journal: api.journal, addNote: api.createEntry, createSession: api.createSession,
     activate: auth.activate, login: auth.login, logout: auth.logout, me: auth.me,
-    requestAccess: auth.requestAccess, accessRequests: auth.accessRequests, decideRequest: auth.decideRequest, securityEvents: auth.securityEvents, visitSummaries: auth.visitSummaries
+    requestAccess: auth.requestAccess, accessRequests: auth.accessRequests, decideRequest: auth.decideRequest, securityEvents: auth.securityEvents, visitSummaries: auth.visitSummaries,
+    members: auth.members, invite: auth.invite, revoke: auth.revoke
   }});
   document.body.dataset.connected = 'true';
   window.dispatchEvent(new Event('borough:connected'));

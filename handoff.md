@@ -493,3 +493,18 @@ Both run in CI.
   - `browser.spec.ts` (framing blocked, injected inline script blocked, tokens never in storage).
 - Gate: Go 7 packages ok, npm audit 0, Playwright 27 passed / 2 skipped, checknoip ok.
 - Open, owner decisions: phase E (DB roles, TLS evidence, encrypted backups and storage provider, restore drill), phase F (Cloudflare in front of the API, origin lock, Vercel firewall, log service, alerts), hstspreload submission, SSL Labs and securityheaders grades after the CSP deploy, optional email notice for access requests, v1 removal after 2027-03-11.
+
+## Checkpoint 2026-12-14 (morning): owner decisions on phases E–F
+- Backups: Railway backups only. Firewall: platform DDoS mitigation plus the built-in rate limits; no Cloudflare. Logs: Railway logs plus GitHub workflow alerts. Recorded in docs/security/runbook.md; T070–T075, T081, T082, T090 and T091 marked deferred.
+- The super admin has not activated yet. She was given the steps (committee desk → Activate an invited account → setup token plus her own passphrase). After activation: remove AUTH_BOOTSTRAP_TOKEN from Railway and delete the local token file.
+
+### 2026-12-14 (afternoon): super-admin Administration dialog
+- The super admin said that after signing in they could only create sessions. The committee desk now shows one **Administration** button for the super admin, with the pending-request count on the button. It opens a tabbed dialog:
+  - Members: list, roles, status, and a Revoke button for active board members.
+  - Invite: creates a one-time 24-hour code, with a copy button.
+  - Requests: Accept or Decline.
+  - Security log: the last 100 events plus 30 days of anonymous visits.
+- The dialog opens on Requests when some are waiting.
+- `boroughAPI` now also exposes `members`, `invite` and `revoke`.
+- New test `tests/security/admin-panel.spec.ts`. The local suite has 29 passed, 2 skipped. The HTML sinks check is unchanged (13).
+- `AUTH_BOOTSTRAP_TOKEN` was removed from Railway after the super admin was activated.

@@ -243,28 +243,28 @@ description: "Task list for 007 Security Hardening"
 
 **Independent test**: a restore drill matches counts and checksums, and the backup file is unreadable without the key (SC-009).
 
-- [ ] T070 [US6] Migration `0007_roles.sql`, run by the migrator only. It:
+- [ ] T070 **Deferred by owner decision 2026-12-14 (database roles); see `docs/security/runbook.md` → Owner decisions.** [US6] Migration `0007_roles.sql`, run by the migrator only. It:
   - creates `urbanism_app` with the grants from R12;
   - revokes UPDATE and DELETE on entries, replies, materials, recordings, sessions and security_events (FR-040);
   - revokes CREATE on schema public.
   Make it idempotent.
-- [ ] T071 [US6] `cmd/server/main.go`: run migrations only with `MIGRATE_DATABASE_URL`. Otherwise skip them, and document the Railway pre-deploy command `server migrate`. Add a test that the app role can't `DROP TABLE` or `UPDATE entries`.
+- [ ] T071 **Deferred by owner decision 2026-12-14 (migrator-only migrations); see `docs/security/runbook.md` → Owner decisions.** [US6] `cmd/server/main.go`: run migrations only with `MIGRATE_DATABASE_URL`. Otherwise skip them, and document the Railway pre-deploy command `server migrate`. Add a test that the app role can't `DROP TABLE` or `UPDATE entries`.
 - [ ] T072 [US6] Require TLS on the database connection where it crosses a public network (`sslmode=require`). Record Railway's at-rest encryption evidence in `docs/security/evidence.md` (FR-039).
-- [ ] T073 [US6] `.github/workflows/backup.yml`: a nightly job runs `pg_dump -Fc` (read-only backup role), pipes it through `age -r $BACKUP_RECIPIENT`, and uploads to R2 or B2 with a write-only key. A failure triggers an alert. Set lifecycle rules: 30 daily and 12 monthly.
-- [ ] T074 [US6] Run a pre-migration backup step before deploys that include a new migration file.
-- [ ] T075 [US6] Restore drill script, `scripts/restore-drill.sh`: download the latest backup, decrypt it with the offline key, restore into scratch Postgres, compare row counts and recording SHA-256 sums against prod, then log the result in `handoff.md`. Run it once and record the result.
+- [ ] T073 **Deferred by owner decision 2026-12-14 (off-site encrypted backups); see `docs/security/runbook.md` → Owner decisions.** [US6] `.github/workflows/backup.yml`: a nightly job runs `pg_dump -Fc` (read-only backup role), pipes it through `age -r $BACKUP_RECIPIENT`, and uploads to R2 or B2 with a write-only key. A failure triggers an alert. Set lifecycle rules: 30 daily and 12 monthly.
+- [ ] T074 **Deferred by owner decision 2026-12-14 (pre-migration backup job); see `docs/security/runbook.md` → Owner decisions.** [US6] Run a pre-migration backup step before deploys that include a new migration file.
+- [ ] T075 **Deferred by owner decision 2026-12-14 (restore drill); see `docs/security/runbook.md` → Owner decisions.** [US6] Restore drill script, `scripts/restore-drill.sh`: download the latest backup, decrypt it with the offline key, restore into scratch Postgres, compare row counts and recording SHA-256 sums against prod, then log the result in `handoff.md`. Run it once and record the result.
 
 ## Phase 8: US5. Ship only what passed (P2), Phases F and G
 
 **Independent test**: plant each regression from SC-008 and confirm the gate fails. With a clean tree, the gate passes.
 
 - [ ] T080 [US5] Regression self-test: `frontend/tests/security/gate-selftest.md` documents the five planted regressions and how to run each. Record the results in evidence.
-- [ ] T081 [US5] Central logging (FR-045):
+- [ ] T081 **Deferred by owner decision 2026-12-14 (central log service); see `docs/security/runbook.md` → Owner decisions.** [US5] Central logging (FR-045):
   - Railway log drain and Vercel log drain go to the chosen service.
   - Verify `kind=security` lines and WAF events are searchable by request id.
   - 90-day retention.
-- [ ] T082 [US5] Alerts (FR-046): failed-login spike, super-admin action, WAF spike, backup failure, certificate expiring within 14 days. Each is tested once by triggering it.
-- [ ] T083 [US5] Runbook (FR-050) covering:
+- [ ] T082 **Deferred by owner decision 2026-12-14 (external alerts); see `docs/security/runbook.md` → Owner decisions.** [US5] Alerts (FR-046): failed-login spike, super-admin action, WAF spike, backup failure, certificate expiring within 14 days. Each is tested once by triggering it.
+- [x] T083 (`docs/security/runbook.md`) [US5] Runbook (FR-050) covering:
   - secret rotation steps per secret;
   - incident checklist (contain, rotate, review logs, notify);
   - restore;
@@ -274,13 +274,13 @@ description: "Task list for 007 Security Hardening"
 
 ## Phase 9: Edge, WAF and DDoS (Phase F, supports US1 and US3)
 
-- [ ] T090 Create `api.aiabrooklynurbanism.com` → Railway custom domain, proxied by Cloudflare. Settings:
+- [ ] T090 **Deferred by owner decision 2026-12-14 (Cloudflare API domain); see `docs/security/runbook.md` → Owner decisions.** Create `api.aiabrooklynurbanism.com` → Railway custom domain, proxied by Cloudflare. Settings:
   - minimum TLS 1.2, TLS 1.3 on, Always Use HTTPS, HSTS;
   - managed WAF rules;
   - rate rules at 2× the FR-037 limits, allowing 150 devices per IP on `/api/v1/*`.
   Update `VITE_API_URL`, the CSP `connect-src`/`media-src` and `ALLOWED_ORIGINS`.
-- [ ] T091 Origin lock: Cloudflare adds `X-Origin-Auth: <secret>`, and the API middleware returns 403 without it in production. `/healthz` is exempt.
-- [ ] T092 Vercel Firewall: enable the managed ruleset and document Attack Challenge Mode for emergencies.
+- [ ] T091 **Deferred by owner decision 2026-12-14 (origin lock); see `docs/security/runbook.md` → Owner decisions.** Origin lock: Cloudflare adds `X-Origin-Auth: <secret>`, and the API middleware returns 403 without it in production. `/healthz` is exempt.
+- [x] T092 (Documented: Attack Challenge Mode in the runbook; platform DDoS mitigation is on by default) Vercel Firewall: enable the managed ruleset and document Attack Challenge Mode for emergencies.
 - [ ] T093 Live-session load rehearsal: 150 simulated devices from one IP, plus one flooding device (SC-005). Verify the room isn't throttled and the flooder is.
 
 ## Phase 10: Polish and enforce (Phase G)

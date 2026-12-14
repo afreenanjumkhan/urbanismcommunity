@@ -47,9 +47,17 @@ Owner: Afreen Anjum Khan (super admin). Spec: `specs/007-security-hardening/`.
 ## MFA
 Two-step sign-in starts after Google sign-in exists (spec 007 FR-033, on hold by owner decision).
 
-## Backups (open: owner decision needed)
-Spec 007 phase E plans a nightly encrypted `pg_dump`, uploaded to R2 or B2, plus a restore drill. It needs:
-- the storage provider;
-- an `age` recipient key, kept offline.
+## Owner decisions (2026-12-14)
+| Area | Decision | What protects the site today |
+|---|---|---|
+| Backups | Railway's own Postgres backups only, for now | Railway backups of the database volume. Off-site encrypted dumps (spec 007 T073–T075) are deferred. |
+| Firewall and DDoS | No Cloudflare for now | Vercel's and Railway's platform DDoS mitigation, plus the API's per-device and per-network rate limits (FR-037). In an attack, turn on Vercel Attack Challenge Mode (dashboard → Firewall). |
+| Logs and alerts | Railway logs plus GitHub alerts; no new service | Railway keeps the API logs; security lines carry `kind=security`. GitHub emails you when the weekly or push security workflow fails. The in-app **Security log** shows sign-in failures, requests and rate limits. |
 
-Until then, Railway's own Postgres backups are the only copy.
+## Checking things by hand
+- **Failed sign-ins:** open the Security log and look for several "Failed sign-in" rows with the same network code.
+- **API logs:** `railway logs --service urbanism` from the repo root. Filter with `| grep kind=security`.
+- **Before a migration that changes or removes data:** take a manual backup in the Railway dashboard (Postgres service → Backups).
+
+## Revisit these when
+The committee grows, a second person deploys, or the site faces sustained abuse. At that point, reconsider off-site backups, Cloudflare in front of the API, and a log service with alerts.

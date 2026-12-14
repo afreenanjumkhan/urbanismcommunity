@@ -1311,9 +1311,8 @@
     let list=[];try{list=await window.boroughAPI.accessRequests();}catch{return;}
     panel.querySelector('.request-notice')?.remove();
     const box=el('div',null,'request-notice');box.setAttribute('role','status');
-    box.append(el('p',list.length?list.length+(list.length===1?' board access request is':' board access requests are')+' waiting for you.':'No board access requests waiting.'));
-    if(list.length){const b=el('button','Review requests','primary');b.type='button';b.onclick=()=>reviewRequests();box.append(b);}
-    const log=el('button','Security log','outline');log.type='button';log.onclick=()=>securityLog();box.append(log);
+    box.append(el('p',list.length?list.length+(list.length===1?' board access request is':' board access requests are')+' waiting for you.':'Super admin: manage the board, requests and the security log.'));
+    const b=el('button','Administration'+(list.length?' ('+list.length+')':''),'primary');b.type='button';b.onclick=()=>adminDialog(list.length?'requests':'members');box.append(b);
     panel.append(box);
   }
   function deskDialog(title){
@@ -1335,32 +1334,55 @@
       try{const r=await window.boroughAPI.requestAccess(Object.fromEntries(new FormData(form)));form.replaceChildren(el('p',r?.message||'Request received.'));}
       catch(error){out.textContent=error.message;submit.disabled=false;}};
   }
-  // Latest security events (spec 007 T057). Addresses are never stored, only daily network tokens.
-  const eventLabels={login:'Signed in',login_failed:'Failed sign-in',logout:'Signed out',activate:'Account activation',invite:'Invitation',revoke:'Access revoked',rate_limited:'Rate limit',access_request:'Access request',approve:'Request accepted',decline:'Request declined',role_change:'Role change',csp_violation:'Browser policy report',origin_denied:'Foreign site blocked'};
-  async function securityLog(){
-    const dlg=deskDialog('Security log');
-    dlg.append(el('p','The latest 100 security events, newest first. Network codes change daily and cannot be turned back into an address.'));
-    let events=[];try{events=await window.boroughAPI.securityEvents(100);}catch(error){dlg.append(el('p',error.message));return;}
-    if(!events.length){dlg.append(el('p','No events yet.'));return;}
-    const table=el('table',null,'security-log'),head=el('tr');
-    for(const h of ['When','Event','Result','Who','Network','Device'])head.append(el('th',h));
-    table.append(head);
-    for(const e of events){const tr=el('tr');if(e.outcome!=='ok')tr.className='denied';
-      for(const v of [new Date(e.at).toLocaleString(),(eventLabels[e.action]||e.action)+(e.detail?' · '+e.detail:''),e.outcome,e.actor,e.netToken||'—',e.device||'—'])tr.append(el('td',v));
-      table.append(tr);}
-    const wrap=el('div',null,'security-log-wrap');wrap.append(table);dlg.append(wrap);dlg.classList.add('wide');
-    // Daily anonymous visits (totals only) for committee reporting.
-    let days=[];try{days=await window.boroughAPI.visitSummaries(30);}catch{}
-    if(days.length){const t=el('table',null,'security-log'),h=el('tr');for(const x of ['Day','Visit sessions (networks)','Devices','Requests'])h.append(el('th',x));t.append(h);
-      for(const d of days){const tr=el('tr');for(const v of [d.day,String(d.visitSessions),String(d.devices),String(d.requests)])tr.append(el('td',v));t.append(tr);}
-      const w2=el('div',null,'security-log-wrap');w2.append(el('h3','Anonymous visits, last 30 days'),t);dlg.append(w2);}
+  // Super-admin administration (spec 007 US2, US8): one place for the board, invitations,
+  // access requests and the security log. Everything from the server is set as text.
+  function adminDialog(start='members'){
+    const dlg=deskDialog('Administration');dlg.classList.add('wide');
+    const tabs=el('div',null,'admin-tabs');tabs.setAttribute('role','tablist');
+    const body=el('div',null,'admin-body');body.setAttribute('role','tabpanel');
+    const views={members:['Members',renderMembers],invite:['Invite',renderInvite],requests:['Requests',renderRequests],log:['Security log',renderLog]};
+    const show=async key=>{
+      tabs.querySelectorAll('button').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.tab===key)));
+      body.replaceChildren(el('p','Loading…'));
+      const content=el('div');try{await views[key][1](content,show);}catch(error){content.replaceChildren(el('p',error.message));}
+      body.replaceChildren(content);
+    };
+    for(const [key,[label]] of Object.entries(views)){const t=el('button',label);t.type='button';t.dataset.tab=key;t.setAttribute('role','tab');t.onclick=()=>show(key);tabs.append(t);}
+    dlg.append(tabs,body);show(start);
   }
-  async function reviewRequests(){
-    const dlg=deskDialog('Board access requests');
-    dlg.append(el('p','Emails are not confirmed: anyone can type any address. Check with the person, for example by phone or in person, before you accept.'));
-    const list=el('div',null,'request-list');dlg.append(list);
-    let requests=[];try{requests=await window.boroughAPI.accessRequests();}catch(error){list.append(el('p',error.message));return;}
-    if(!requests.length){list.append(el('p','No requests waiting.'));return;}
+  async function renderMembers(c,show){
+    const members=await window.boroughAPI.members();
+    c.append(el('p','Everyone with a board account. Revoking access takes effect on their next action; they can be invited again later.'));
+    const table=el('table',null,'security-log'),head=el('tr');
+    for(const h of ['Email','Role','Status',''])head.append(el('th',h));table.append(head);
+    for(const m of members){
+      const tr=el('tr'),act=el('td');
+      for(const v of [m.email,m.role==='super_admin'?'Super admin':'Board member',m.active?'Active':'Invited or revoked'])tr.append(el('td',v));
+      if(m.role!=='super_admin'&&m.active){const b=el('button','Revoke access','outline');b.type='button';
+        b.onclick=async()=>{if(!confirm('Revoke board access for '+m.email+'?'))return;b.disabled=true;
+          try{await window.boroughAPI.revoke(m.id);show('members');}catch(error){act.replaceChildren(el('span',error.message));}};act.append(b);}
+      tr.append(act);table.append(tr);
+    }
+    c.append(table);
+    const invite=el('button','Invite a board member','primary');invite.type='button';invite.onclick=()=>show('invite');c.append(invite);
+  }
+  async function renderInvite(c){
+    c.append(el('p','Creates a one-time code for one email address. Share the code privately (in person, by phone or a direct message). It expires in 24 hours. The person then uses "Activate an invited account" with that email, the code and a password they choose.'));
+    const form=el('form'),label=el('label','Board member email'),input=el('input');input.type='email';input.name='email';input.required=true;input.maxLength=254;input.autocomplete='off';
+    label.append(input);const submit=el('button','Create invitation','primary');form.append(label,submit);
+    const out=el('div',null,'invite-result');out.setAttribute('aria-live','polite');
+    form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;out.replaceChildren();
+      try{const r=await window.boroughAPI.invite({email:input.value});
+        const code=el('code',r.invitation),copy=el('button','Copy code','outline');copy.type='button';
+        copy.onclick=async()=>{try{await navigator.clipboard.writeText(r.invitation);copy.textContent='Copied';}catch{copy.textContent='Select and copy the code';}};
+        out.append(el('p','Invitation for '+input.value+' (expires in 24 hours):'),code,copy);form.reset();}
+      catch(error){out.replaceChildren(el('p',error.message));}finally{submit.disabled=false;}};
+    c.append(form,out);
+  }
+  async function renderRequests(c,show){
+    const requests=await window.boroughAPI.accessRequests();
+    c.append(el('p','Emails are not confirmed: anyone can type any address. Check with the person, for example by phone or in person, before you accept.'));
+    if(!requests.length){c.append(el('p','No requests waiting.'));return;}
     for(const r of requests){
       const row=el('article',null,'request-row');
       row.append(el('h3',r.name),el('p',r.email+' · unconfirmed email · asked '+new Date(r.requestedAt).toLocaleString()));
@@ -1371,13 +1393,32 @@
         const b=el('button',label,cls);b.type='button';
         b.onclick=async()=>{actions.querySelectorAll('button').forEach(x=>x.disabled=true);
           try{await window.boroughAPI.decideRequest(r.id,value);status.textContent=value==='approved'?'Accepted. '+r.email+' can now sign in.':'Declined.';
-            if(value==='approved')list.querySelectorAll('.request-row').forEach(other=>{if(other!==row&&other.dataset.email===r.email)other.remove();});}
+            if(value==='approved')c.querySelectorAll('.request-row').forEach(other=>{if(other!==row&&other.dataset.email===r.email)other.remove();});}
           catch(error){status.textContent=error.message;actions.querySelectorAll('button').forEach(x=>x.disabled=false);}
           const panel=document.getElementById('committee-access');if(panel)showRequestNotice(panel);};
         actions.append(b);
       }
-      row.dataset.email=r.email;row.append(actions,status);list.append(row);
+      row.dataset.email=r.email;row.append(actions,status);c.append(row);
     }
+  }
+  // Latest security events (spec 007 T057). Addresses are never stored, only daily network tokens.
+  const eventLabels={login:'Signed in',login_failed:'Failed sign-in',logout:'Signed out',activate:'Account activation',invite:'Invitation',revoke:'Access revoked',rate_limited:'Rate limit',access_request:'Access request',approve:'Request accepted',decline:'Request declined',role_change:'Role change',csp_violation:'Browser policy report',origin_denied:'Foreign site blocked'};
+  async function renderLog(c){
+    const events=await window.boroughAPI.securityEvents(100);
+    c.append(el('p','The latest 100 security events, newest first. Network codes change daily and cannot be turned back into an address.'));
+    if(events.length){
+      const table=el('table',null,'security-log'),head=el('tr');
+      for(const h of ['When','Event','Result','Who','Network','Device'])head.append(el('th',h));table.append(head);
+      for(const e of events){const tr=el('tr');if(e.outcome!=='ok')tr.className='denied';
+        for(const v of [new Date(e.at).toLocaleString(),(eventLabels[e.action]||e.action)+(e.detail?' · '+e.detail:''),e.outcome,e.actor,e.netToken||'—',e.device||'—'])tr.append(el('td',v));
+        table.append(tr);}
+      const wrap=el('div',null,'security-log-wrap');wrap.append(table);c.append(wrap);
+    }else c.append(el('p','No events yet.'));
+    // Daily anonymous visits (totals only) for committee reporting.
+    let days=[];try{days=await window.boroughAPI.visitSummaries(30);}catch{}
+    if(days.length){const t=el('table',null,'security-log'),h=el('tr');for(const x of ['Day','Visit sessions (networks)','Devices','Requests'])h.append(el('th',x));t.append(h);
+      for(const d of days){const tr=el('tr');for(const v of [d.day,String(d.visitSessions),String(d.devices),String(d.requests)])tr.append(el('td',v));t.append(tr);}
+      const w2=el('div',null,'security-log-wrap');w2.append(el('h3','Anonymous visits, last 30 days'),t);c.append(w2);}
   }
   function committeeDialog(create,activate=false){
     const dlg=document.createElement('dialog');dlg.className='desk-dialog';dlg.setAttribute('aria-labelledby','desk-heading');

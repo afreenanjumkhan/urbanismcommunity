@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-11
 
-**Status**: In progress. Done: phases A–D, US7 and US8, enforced CSP and constitution v1.4.0 (2026-12-14). Open: phases E–F, which need owner decisions (backups, database roles, edge/WAF, log service and alerts).
+**Status**: In progress. Done: phases A–D, US7 and US8, enforced CSP and constitution v1.4.0 (2026-12-14). Phases E–F deferred by owner decision on 2026-12-14: Railway backups only, platform DDoS plus built-in rate limits, Railway logs plus GitHub alerts (see `docs/security/runbook.md`). Still open: super-admin activation and removal of the setup token, SSL Labs and securityheaders grades, HSTS preload, MFA (on hold until Google sign-in), and v1 removal after 2027-03-11.
 
 **Input**: User description: "Set of rules for security enhancement of this website for full stack and database. Network & Browser: HTTPS and TLS 1.2+, HSTS, CSP, secure HTTP headers, secure cookies. Application security: XSS prevention, CSRF protection, SQL injection protection and prevention, server-side input validation, CORS allow list, SSRF prevention. Authentication: secure password hashing, tracking of accounts via anonymous IP for log, MFA for sensitive accounts (HOLD until Google authentication is set up), session validation, treat each session coming from a unique IP as an anonymous session to be recorded. API & Database: IDOR prevention, parameterized queries, API rate limiting, database least privilege, encryption at rest. Infrastructure: secrets management, dependency vulnerability scanning, WAF and DDoS protection, centralized security logging, encrypted backups, security testing before deployment, Playwright (MCP) for testing the build going forward."
 
