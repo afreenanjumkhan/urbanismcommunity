@@ -550,3 +550,9 @@ Both run in CI.
   - Material files are kept in the uploader's browser (phase 1), so removal hides the listing only. There are no server bytes to erase.
 - Tests: Go all pass; Playwright 32 passed, 2 skipped. The HTML sinks check is unchanged (13).
 - Deploy order: Railway first (migration 0009), then Vercel.
+
+## Checkpoint 2026-12-14: folder cards and live session maps (local, not pushed)
+- dec1b17: new sessions render as Assembly 002 folder cards in the Sessions collection.
+- f121e14: session maps (session map page, projector, field-note pin picker) use live OSM tiles via `liveSurvey()` in `prototype/midwood.js`. Drag, wheel, pinch and +/- zoom, plus "Show all of <area>". Zoom is limited to the session bounds plus 6% padding, up to level 18. Pins carry `--lat/--lon` from `mapPosition` and are projected on each draw. A MutationObserver makes every new `.survey-map` live. Only the projector keeps its view across redraws. `field-map.webp` is no longer used.
+- Known old quirk: the field-note form's input handler clears the first `<output>`, which is `#point-readout`.
+- Local suite: 32 passed, 2 skipped. Both commits are frontend-only, so a push needs Vercel only.
