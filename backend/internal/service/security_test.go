@@ -105,6 +105,9 @@ func (m *memSecurity) DailySalt(context.Context, string) ([]byte, error) {
 	return []byte(strings.Repeat("s", 32)), nil
 }
 func (m *memSecurity) Prune(context.Context, int, string) error { return nil }
+func (m *memSecurity) VisitSummary(context.Context, int) ([]domain.VisitDay, error) {
+	return []domain.VisitDay{{Day: "2026-12-14", VisitSessions: 2}}, nil
+}
 
 func TestSecurityEventsAreScrubbed(t *testing.T) {
 	repo := &memSecurity{}
@@ -125,6 +128,12 @@ func TestSecurityEventsAreScrubbed(t *testing.T) {
 	}
 	if _, err := s.Recent(context.Background(), domain.Account{Role: "board", Active: true}, 10); err != ErrForbidden {
 		t.Fatal("board member read security events")
+	}
+	if _, err := s.VisitSummary(context.Background(), domain.Account{Role: "board", Active: true}, 7); err != ErrForbidden {
+		t.Fatal("board member read visit totals")
+	}
+	if v, err := s.VisitSummary(context.Background(), domain.Account{Role: "super_admin", Active: true}, 7); err != nil || len(v) != 1 {
+		t.Fatalf("super admin visit totals: %v", err)
 	}
 	if DeviceFamily("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)") != "iOS" || DeviceFamily("curl/8.0") != "automated" {
 		t.Fatal("device family")

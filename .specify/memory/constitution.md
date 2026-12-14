@@ -66,6 +66,29 @@ Optional device persistence requires explicit, reversible consent. No analytics
 or advertising trackers are introduced. Anonymous client ids scope votes and
 appreciation; without persistence consent they last only for the current visit.
 Store only data required for these functions; never log passwords or tokens.
+People may request board access; only the super admin accepts or declines, and
+request emails are treated as unconfirmed until she checks with the person.
+Security telemetry (security events, anonymous visit sessions) is operational,
+not the public record: it never stores an IP address (only a daily-rotating
+keyed hash of a truncated address), never stores a full user agent, and is
+deleted after 90 days.
+
+### VII. Security Baseline (spec 007)
+- Every response carries the security headers. The website enforces its Content
+  Security Policy, with no inline scripts and no `unsafe-eval`. Browsers reach
+  the site over HTTPS only (HSTS).
+- SQL is parameterised; no query is built from input. The server makes no
+  outbound request on a caller's behalf (allowed hosts are listed in
+  `internal/ssrf_guard_test.go`). Every input is validated on the server.
+- State-changing requests from foreign origins are refused, and requests are
+  rate-limited per device and per network.
+- Board passwords meet the password policy and are stored as versioned PBKDF2
+  hashes. Board tokens are short-lived, can be revoked, and are kept in memory
+  only.
+- User-typed text reaches the page only escaped or as `textContent`; the HTML
+  sink ratchet may only go down.
+- The security gate (`npm run security:gate`, repeated in CI) MUST pass before
+  push, and its write tests never run against production.
 
 ### VI. Spec-Driven, Session-Logged
 Every feature starts in `specs/<n>-<slug>/spec.md`, then `plan.md`, then
@@ -79,14 +102,14 @@ end of every working session.
 - Backend: Go ≥ 1.27, chi router, pgx/v5, PostgreSQL (Railway).
 - Deploy: Vercel (frontend root `frontend/`, domain aiabrooklynurbanism.com), Railway (Dockerfile in `backend/`).
 - Tooling: spec-kit (`specify`), rtk for token-efficient agent command output.
-- API: JSON, versioned under `/api/v1`, arrays never `null`, errors as `{"error": msg}`.
+- API: JSON, versioned by path (`/api/v2` current; `/api/v1` deprecated until 2027-03-11), arrays never `null`, errors as `{"error": msg}`. Breaking changes need a new major version (see `docs/api/versioning.md`).
 
 ## Development Workflow
 
 - Single-user workflow: work, commit, and push directly on `main` by default.
   Separate feature branches and pull requests are not required; create them
   only when the owner explicitly requests them. Retain spec references for features.
-- `go build ./... && go vet ./... && go test ./...` and `npm run build` MUST pass before push.
+- `go build ./... && go vet ./... && go test ./...`, `npm run build` and the security gate (VII) MUST pass before push.
 - Schema changes are new numbered files in `backend/internal/repository/postgres/migrations/`.
 - Never commit `.env`; `.env.example` is the contract.
 
@@ -94,6 +117,6 @@ end of every working session.
 
 This constitution supersedes ad-hoc practice. Amendments require a short
 rationale appended to `handoff.md` and a version bump below. Reviews check
-layering (II), prototype parity (I), and the append-only rule (IV) first.
+layering (II), prototype parity (I), the append-only rule (IV), and the security baseline (VII) first.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-11
+**Version**: 1.4.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-14

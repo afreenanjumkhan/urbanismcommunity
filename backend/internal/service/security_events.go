@@ -147,3 +147,17 @@ func DeviceFamily(ua string) string {
 	}
 	return "other"
 }
+
+// VisitSummary returns daily anonymous visit totals for the super admin (spec 007 T063).
+func (s *Security) VisitSummary(ctx context.Context, actor domain.Account, days int) ([]domain.VisitDay, error) {
+	if !actor.Active || actor.Role != "super_admin" {
+		return nil, ErrForbidden
+	}
+	if s == nil || s.Repo == nil {
+		return []domain.VisitDay{}, nil
+	}
+	if days <= 0 || days > RetentionDays {
+		days = 30
+	}
+	return s.Repo.VisitSummary(ctx, days)
+}

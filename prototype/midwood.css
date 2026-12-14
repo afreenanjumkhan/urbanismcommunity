@@ -1777,3 +1777,8 @@ footer {
 .desk-dialog .request-warning { color:#8a1c24; font-weight:700; }
 .desk-dialog .request-row .actions { display:flex; gap:8px; margin-top:8px; }
 .desk-dialog .request-link { margin-left:12px; }
+.desk-dialog.wide { width:min(920px,96vw); }
+.security-log-wrap { overflow:auto; max-height:60vh; }
+.security-log { border-collapse:collapse; width:100%; font-size:.85rem; }
+.security-log th,.security-log td { text-align:left; padding:6px 8px; border-bottom:1px solid #cbbfa9; vertical-align:top; overflow-wrap:anywhere; }
+.security-log tr.denied td { color:#8a1c24; }

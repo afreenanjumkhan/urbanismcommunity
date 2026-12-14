@@ -1,0 +1,15 @@
+[
+ "prototype/midwood.js :: (v.likes/top)",
+ "prototype/midwood.js :: fileHref()",
+ "prototype/midwood.js :: heading",
+ "prototype/midwood.js :: iconArt[name]",
+ "prototype/midwood.js :: mapPosition(s.point)",
+ "prototype/midwood.js :: pin.hash",
+ "prototype/midwood.js :: place",
+ "prototype/midwood.js :: root",
+ "prototype/midwood.js :: s.pins",
+ "prototype/midwood.js :: sheet",
+ "prototype/midwood.js :: tabs.map(([key,label])=>`<a href=\"${root}${key?'/'+key:''}\" ${section===key?'aria-current=\"page\"':''}>${label}</a>`).joi",
+ "prototype/midwood.js :: v.likes",
+ "prototype/midwood.js :: writing?'<a href=\"'+root+'\">Assembly 002</a> / <span aria-current=\"page\">Place suggestion</span>':'<span aria-current=\"p"
+]

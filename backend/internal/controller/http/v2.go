@@ -90,6 +90,7 @@ func (c *Controller) v2Routes(r chi.Router) {
 	r.Post("/members/invitations", c.inviteMember)
 	r.Delete("/members/{memberId}", c.revokeMember)
 	r.Get("/security-events", c.securityEvents)
+	r.Get("/visit-summaries", c.visitSummaries)
 	r.Post("/members/requests", c.requestAccess)
 	r.Get("/members/requests", c.listAccessRequests)
 	r.Patch("/members/requests/{requestId}", c.decideAccessRequest)
@@ -588,4 +589,20 @@ func (c *Controller) decideAccessRequest(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, 200, map[string]string{"id": id, "status": in.Status, "memberId": service.MemberID(email)})
+}
+
+// visitSummaries returns daily anonymous visit totals for the super admin (spec 007 T063).
+func (c *Controller) visitSummaries(w http.ResponseWriter, r *http.Request) {
+	u, err := c.identity(r)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+	v, err := c.sec.VisitSummary(r.Context(), u, days)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	writeJSON(w, 200, v)
 }

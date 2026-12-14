@@ -104,3 +104,22 @@ func (s securityRepo) Prune(ctx context.Context, keepDays int, today string) err
 	_, err := s.d.pool.Exec(ctx, `UPDATE access_requests SET password_hash='' WHERE password_hash<>'' AND (status<>'pending' OR requested_at < now() - interval '30 days')`)
 	return err
 }
+
+// VisitSummary returns daily totals only: no network token leaves this query.
+func (s securityRepo) VisitSummary(ctx context.Context, days int) ([]domain.VisitDay, error) {
+	rows, err := s.d.pool.Query(ctx, `SELECT to_char(day,'YYYY-MM-DD'),count(*)::int,COALESCE(sum(devices),0)::int,COALESCE(sum(requests),0)::int
+FROM visit_sessions WHERE day > (now() - make_interval(days => $1))::date GROUP BY day ORDER BY day DESC`, days)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.VisitDay{}
+	for rows.Next() {
+		var v domain.VisitDay
+		if err := rows.Scan(&v.Day, &v.VisitSessions, &v.Devices, &v.Requests); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}

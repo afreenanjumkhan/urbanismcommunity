@@ -34,6 +34,7 @@ export const auth={
  requestAccess:(data:unknown)=>authCall('/members/requests','POST',data),
  accessRequests:()=>authCall('/members/requests'),
  decideRequest:(id:string,status:'approved'|'declined')=>authCall('/members/requests/'+encodeURIComponent(id),'PATCH',{status}),
+ visitSummaries:(days=30)=>authCall('/visit-summaries?days='+encodeURIComponent(String(days))),
  securityEvents:(limit=100)=>authCall('/security-events?limit='+encodeURIComponent(String(limit))),
  invite:(data:unknown)=>authCall('/members/invitations','POST',data),
  // Members are addressed by an opaque id so emails never appear in URLs (spec 007 FR-051).

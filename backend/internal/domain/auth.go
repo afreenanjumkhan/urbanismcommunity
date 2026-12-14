@@ -53,6 +53,15 @@ type Security interface {
 	TokenRevoked(ctx context.Context, jti string) (bool, error)
 	DailySalt(ctx context.Context, day string) ([]byte, error)
 	Prune(ctx context.Context, keepDays int, today string) error
+	VisitSummary(ctx context.Context, days int) ([]VisitDay, error)
+}
+
+// VisitDay aggregates one day of anonymous visit sessions for committee reporting.
+type VisitDay struct {
+	Day           string `json:"day"`
+	VisitSessions int    `json:"visitSessions"`
+	Devices       int    `json:"devices"`
+	Requests      int    `json:"requests"`
 }
 
 // AccessRequest is someone asking to join the board. The email is unconfirmed: anyone can

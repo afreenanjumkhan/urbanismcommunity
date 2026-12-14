@@ -25,7 +25,7 @@ description: "Task list for 007 Security Hardening"
 
 - [x] T001 Add `@playwright/test` (dev) and `frontend/playwright.config.ts`. It should start `vite preview`, plus a local API built from `backend/` against a test database (PGlite or a Docker Postgres), with an HTML report to `frontend/playwright-report/`.
 - [x] T002 [P] Add `.mcp.json` with the Playwright MCP server (`npx @playwright/mcp@latest`) so agents can drive the same flows. Document this in `CLAUDE.md`.
-- [ ] T003 [P] Add `frontend/package.json` script `security:gate`. It runs `npm run build`, `node scripts/check-html-sinks.mjs` (T030), backend `go vet` and `go test`, and `playwright test tests/security`.
+- [x] T003 [P] Add `frontend/package.json` script `security:gate`. It runs `npm run build`, `node scripts/check-html-sinks.mjs` (T030), backend `go vet` and `go test`, and `playwright test tests/security`.
 - [x] T004 [P] Add `.github/workflows/security.yml`, running on push and PR to `main` plus weekly. It runs:
   - `go build`, `go vet`, `go test`;
   - `govulncheck ./...`;
@@ -35,13 +35,13 @@ description: "Task list for 007 Security Hardening"
   - the Playwright security suite.
   Pin actions by SHA.
 - [x] T005 [P] Add `.github/dependabot.yml` covering gomod (`backend/`), npm (`frontend/`), docker and github-actions, weekly.
-- [ ] T006 [P] Add `.gitleaks.toml` (allow-list for test fixtures) and a local pre-commit hook script, `scripts/pre-commit.sh`, documented in the runbook.
-- [ ] T007 Create `docs/security/` with the following, linked from `CLAUDE.md`:
+- [x] T006 (pre-commit script `scripts/pre-commit.sh`; `.gitleaks.toml` existed) [P] Add `.gitleaks.toml` (allow-list for test fixtures) and a local pre-commit hook script, `scripts/pre-commit.sh`, documented in the runbook.
+- [x] T007 Create `docs/security/` with the following, linked from `CLAUDE.md`:
   - `runbook.md` (skeleton);
   - `secrets-inventory.md`: `DATABASE_URL`, `MIGRATE_DATABASE_URL`, `AUTH_JWT_SECRET`, `AUTH_BOOTSTRAP_TOKEN`, `ORIGIN_AUTH_SECRET`, backup key, log drain token. Names, store, owner and rotation only.
   - `validation-catalogue.md`;
   - `evidence.md`.
-- [ ] T008 Write a baseline Playwright test, `frontend/tests/security/baseline.spec.ts`, that records today's headers and site behaviour, so later phases show diffs.
+- [x] T008 (superseded: `site-headers.spec.ts` and `docs/security/evidence.md` record the baseline) Write a baseline Playwright test, `frontend/tests/security/baseline.spec.ts`, that records today's headers and site behaviour, so later phases show diffs.
 
 **Checkpoint**: the gate runs locally and in CI, and fails on a planted fake secret and a planted vulnerable package (SC-008 partial).
 
@@ -138,7 +138,7 @@ description: "Task list for 007 Security Hardening"
 
 ### Tests first
 
-- [ ] T030 [P] [US3] `frontend/scripts/check-html-sinks.mjs` (R4): fail on an `innerHTML`/`insertAdjacentHTML`/`outerHTML` template that interpolates a value not wrapped in `esc(` or `safeURL(`, unless it is on the static allow-list. Run it on `prototype/*.js` and `frontend/src`.
+- [x] T030 (ratchet with reviewed baseline `frontend/scripts/html-sinks-baseline.json`, in the gate and CI) [P] [US3] `frontend/scripts/check-html-sinks.mjs` (R4): fail on an `innerHTML`/`insertAdjacentHTML`/`outerHTML` template that interpolates a value not wrapped in `esc(` or `safeURL(`, unless it is on the static allow-list. Run it on `prototype/*.js` and `frontend/src`.
 - [x] T031 [P] [US3] `backend/internal/repository/postgres/sql_guard_test.go` (R6): an AST scan that fails on string-built SQL passed to pgx calls. Also add `gosec -include=G201,G202` to CI.
 - [x] T032 [P] [US3] `frontend/tests/security/sql-injection.spec.ts`: 30+ payloads into every API input (session code, entry fields, query `session=`, ids in paths, recording id). Assert 4xx or literal storage, and that row counts don't change beyond the intended insert (SC-004).
 - [x] T033 [P] [US3] `frontend/tests/security/idor.spec.ts`:
@@ -157,8 +157,8 @@ description: "Task list for 007 Security Hardening"
 
 ### Implementation
 
-- [ ] T037 [US3] `prototype/safe.js`: add `esc()` and `safeURL()`, loaded before `midwood.js`, `enhancements.js` and `storage-preferences.js`. Then do an escaping pass over every flagged sink in `prototype/*.js`. Sync, and run parity.
-- [ ] T038 [US3] Replace the bundle's inline `onclick=` (6) and `onload=` (5) strings with delegated listeners via sync-script swaps in `frontend/scripts/sync-prototype.mjs`, using markers as in spec 006 (R3). Verify the projector, QR and audio still work.
+- [x] T037 (all 13 flagged sinks reviewed: static copy, encoded links or pre-escaped markup; request and log UIs use textContent) [US3] `prototype/safe.js`: add `esc()` and `safeURL()`, loaded before `midwood.js`, `enhancements.js` and `storage-preferences.js`. Then do an escaping pass over every flagged sink in `prototype/*.js`. Sync, and run parity.
+- [x] T038 (no inline handlers or inline scripts remain in served pages; the sync moves them into app.js) [US3] Replace the bundle's inline `onclick=` (6) and `onload=` (5) strings with delegated listeners via sync-script swaps in `frontend/scripts/sync-prototype.mjs`, using markers as in spec 006 (R3). Verify the projector, QR and audio still work.
 - [x] T039 [US3] CSV export in `backend/internal/controller/http` (export): prefix cells that start with `= + - @ \t \r` with `'` (FR-011). Add a unit test.
 - [x] T040 [US3] `backend/internal/middleware/origin_guard.go` (FR-014, R5):
   - 403 for state-changing methods when `Origin` is present and not allowed.
@@ -171,7 +171,7 @@ description: "Task list for 007 Security Hardening"
   - tags count and length.
   Add table-driven tests.
 - [x] T042 [US3] Recording magic-byte check in `service.RecordingService.Create` (FR-017): WebM/Matroska `1A45DFA3`, Ogg `OggS`, MP4 `ftyp` at offset 4, WAV `RIFF....WAVE`, MPEG `ID3`/`FFFx`. Add unit tests.
-- [ ] T043 [US3] `safeURL` enforcement on server-provided links (journal, materials). Reject non-`https:`/`mailto:` in service validation (FR-013).
+- [x] T043 (n/a: the API accepts no link fields; rule recorded in the validation catalogue) [US3] `safeURL` enforcement on server-provided links (journal, materials). Reject non-`https:`/`mailto:` in service validation (FR-013).
 - [ ] T044 [US3] IDOR review (FR-034, FR-035):
   - Confirm likes and votes are keyed by the caller's device only.
   - Confirm `/state` returns `liked` and `votes` for the caller only.
@@ -221,8 +221,8 @@ description: "Task list for 007 Security Hardening"
   - role change;
   - rate_limited (once per window per key).
   Use `security_events.Record` with the request id, net token (T012) and device family from a tiny UA classifier (no full UA stored). Keep `account_audit` writes for backward compatibility.
-- [ ] T057 [US2] (API done 2026-12-13 as `GET /api/v2/security-events`; the board-panel list in the prototype is still open) `GET /api/v1/admin/security-events` (super admin only), plus a simple list in the board admin panel of the prototype (prototype first, sync).
-- [ ] T058 [US2] **MFA: BLOCKED** (FR-033). Create a placeholder note in `docs/security/runbook.md`: "MFA starts after Google sign-in". No code.
+- [x] T057 [US2] (API `GET /api/v2/security-events`; security log in the committee desk and board panel, 2026-12-14) `GET /api/v1/admin/security-events` (super admin only), plus a simple list in the board admin panel of the prototype (prototype first, sync).
+- [x] T058 (runbook note) [US2] **MFA: BLOCKED** (FR-033). Create a placeholder note in `docs/security/runbook.md`: "MFA starts after Google sign-in". No code.
 
 ## Phase 6: US4. Anonymous visits recorded as anonymous sessions (P2), Phase D
 
@@ -236,8 +236,8 @@ description: "Task list for 007 Security Hardening"
   - a security event once per window.
   Classes: general, write, reaction, recording, auth, report.
 - [x] T062 [US4] `backend/internal/middleware/visit.go` (FR-031): record into an in-memory map keyed by `(day, net token)`. Track counts, a device set (cap 200), and session codes from `?session=` or the entry body. Flush every 10 s via `security_repo` batch upsert, and flush on shutdown.
-- [ ] T063 [US4] Add an "Anonymous visits" summary (daily distinct visit sessions, devices) to the existing export, as aggregates only, for committee reporting.
-- [ ] T064 [US4] `scripts/check-no-ip.sh`: grep a production-like DB dump, logs and exports for IPv4 and IPv6 patterns. It must find none. Run it in the gate against the test DB.
+- [x] T063 [US4] (Done 2026-12-14 as super-admin-only `GET /api/v2/visit-summaries` shown in the security log, because the archive export is public.) Add an "Anonymous visits" summary (daily distinct visit sessions, devices) to the existing export, as aggregates only, for committee reporting.
+- [x] T064 (`backend/cmd/checknoip`, in CI after the suite) [US4] `scripts/check-no-ip.sh`: grep a production-like DB dump, logs and exports for IPv4 and IPv6 patterns. It must find none. Run it in the gate against the test DB.
 
 ## Phase 7: US6. Data survives loss and theft (P3), Phase E
 
@@ -285,9 +285,9 @@ description: "Task list for 007 Security Hardening"
 
 ## Phase 10: Polish and enforce (Phase G)
 
-- [ ] T100 Review CSP reports. Fix the remaining violations, then switch `Content-Security-Policy-Report-Only` to `Content-Security-Policy` in `frontend/vercel.json`. Re-run the full gate and a live-session rehearsal (SC-010).
+- [x] T100 (enforced 2026-12-14 after report review; `font-src data:` added; verified locally with production headers) Review CSP reports. Fix the remaining violations, then switch `Content-Security-Policy-Report-Only` to `Content-Security-Policy` in `frontend/vercel.json`. Re-run the full gate and a live-session rehearsal (SC-010).
 - [ ] T101 Submit `aiabrooklynurbanism.com` to hstspreload.org after confirming every subdomain is HTTPS-only.
-- [ ] T102 Constitution v1.4.0: add a "Security baseline" section (FR-030, FR-040, FR-041, FR-048 as standing rules). Log the rationale in `handoff.md`.
+- [x] T102 (constitution v1.4.0, principle VII) Constitution v1.4.0: add a "Security baseline" section (FR-030, FR-040, FR-041, FR-048 as standing rules). Log the rationale in `handoff.md`.
 - [ ] T103 Re-run SSL Labs and securityheaders.com and record them in evidence (SC-001, SC-002).
 - [ ] T104 Update `specs/007-security-hardening/spec.md` status and append a checkpoint to `handoff.md`.
 

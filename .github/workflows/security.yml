@@ -87,6 +87,9 @@ jobs:
       - name: Build (types, prototype parity, bundle)
         working-directory: frontend
         run: npm run build
+      - name: HTML sink ratchet (no new unescaped values)
+        working-directory: frontend
+        run: node scripts/check-html-sinks.mjs
       - name: Generate throwaway sign-in secrets for this run
         run: |
           bootstrap=$(openssl rand -hex 32); echo "::add-mask::$bootstrap"
@@ -110,13 +113,15 @@ jobs:
           go build -o /tmp/api ./cmd/server
           /tmp/api > /tmp/api.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:58150/healthz && break; sleep 1; done
-      - name: Start the website against it
+      - name: Serve the production build with the production headers
         working-directory: frontend
         env:
           VITE_API_URL: http://127.0.0.1:58150
         run: |
-          npx vite --host 127.0.0.1 --port 5175 --strictPort > /tmp/site.log 2>&1 &
+          npm run build
+          node scripts/serve-with-headers.mjs dist vercel.json 5175 http://127.0.0.1:58150 > /tmp/site.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:5175/ > /dev/null && break; sleep 1; done
+          curl -sI http://127.0.0.1:5175/ | grep -i '^content-security-policy:'
       - name: Install the test browser
         working-directory: frontend
         run: npx playwright install --with-deps chromium
@@ -125,6 +130,11 @@ jobs:
         env:
           PW_CHANNEL: chromium
         run: npx playwright test
+      - name: No IP addresses in the database or the API log (FR-030, SC-006)
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+        run: go run ./cmd/checknoip /tmp/api.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

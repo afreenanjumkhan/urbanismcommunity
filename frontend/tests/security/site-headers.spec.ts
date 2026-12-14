@@ -18,8 +18,10 @@ function checkHeaders(h: Record<string, string>) {
   expect(h["permissions-policy"]).toContain("microphone=(self)");
   expect(h["permissions-policy"]).toContain("camera=()");
   expect(h["cross-origin-opener-policy"]).toBe("same-origin");
-  const csp = h["content-security-policy"] ?? h["content-security-policy-report-only"];
-  expect(csp, "a content security policy is required").toBeTruthy();
+  // Enforced since 2026-12-14 (T100): a report-only policy no longer passes.
+  const csp = h["content-security-policy"];
+  expect(csp, "an enforced content security policy is required").toBeTruthy();
+  expect(csp).toContain("font-src 'self' data:");
   for (const d of ["default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'", "form-action 'self'"]) {
     expect(csp).toContain(d);
   }

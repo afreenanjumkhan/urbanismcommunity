@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test:parity": "node scripts/parity.mjs",
     "test:security": "playwright test",
-    "security:gate": "npm audit --audit-level=high && npm run build && cd ../backend && go vet ./... && go test ./... && cd ../frontend && playwright test"
+    "security:gate": "npm audit --audit-level=high && npm run build && node scripts/check-html-sinks.mjs && cd ../backend && go vet ./... && go test ./... && cd ../frontend && playwright test",
+    "check:html-sinks": "node scripts/check-html-sinks.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

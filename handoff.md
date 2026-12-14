@@ -478,3 +478,18 @@ Both run in CI.
 - UI: "Request committee access" on the committee desk and "Request board access" in the board panel; super admin sees "N board access requests are waiting" with a review dialog (unconfirmed-email warning, duplicate flag, Accept/Decline). Request data rendered as text only.
 - Fixed a corruption in specs/007/spec.md, committed in 9f7e40c: a JS `replace` with "$`" in the replacement had pasted a second copy of the spec's first half into FR-055. Lesson repeated: never use String.replace with replacement strings containing `$`; use indexOf/slice or split/join.
 - Suite: 24 passed, 2 skipped (live-site only).
+
+## Checkpoint 2026-12-14 (later): spec 007 completion pass (local, not pushed)
+- Pushed and deployed earlier today: a446e45 (phase D + access requests). Railway and Vercel verified live; the Vercel upload hung once and was retried from a clean worktree of the commit.
+- Since then, not pushed:
+  - super-admin security log (committee desk and board panel);
+  - `GET /api/v2/visit-summaries` (super admin only, because the archive export is public);
+  - `backend/cmd/checknoip` (in CI);
+  - HTML sink ratchet `frontend/scripts/check-html-sinks.mjs` (13 reviewed baseline findings; in the gate and CI);
+  - `docs/security/` (runbook, secrets inventory, validation catalogue, evidence);
+  - `scripts/pre-commit.sh`;
+  - constitution v1.4.0 (principle VII Security Baseline);
+  - CSP switched from Report-Only to enforced, with `font-src 'self' data:` added. Live report collection showed only data: font violations. Verified with the exact headers through `frontend/scripts/serve-with-headers.mjs`, which CI now uses instead of the Vite dev server;
+  - `browser.spec.ts` (framing blocked, injected inline script blocked, tokens never in storage).
+- Gate: Go 7 packages ok, npm audit 0, Playwright 27 passed / 2 skipped, checknoip ok.
+- Open, owner decisions: phase E (DB roles, TLS evidence, encrypted backups and storage provider, restore drill), phase F (Cloudflare in front of the API, origin lock, Vercel firewall, log service, alerts), hstspreload submission, SSL Labs and securityheaders grades after the CSP deploy, optional email notice for access requests, v1 removal after 2027-03-11.

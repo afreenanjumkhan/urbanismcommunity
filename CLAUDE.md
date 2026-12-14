@@ -12,7 +12,7 @@ Production target: https://aiabrooklynurbanism.com
 ## Hard rules (see constitution)
 1. UI = `prototype/index.html`, served verbatim from `frontend/public/legacy/`. Revise the prototype first; regenerate assets with `node frontend/scripts/sync-prototype.mjs`, never hand-edit the served bundle.
 2. Backend layering: controller → service → repository; `domain` shared; SQL only in repository.
-3. Frontend and backend are separate deployables (Vercel / Railway). Talk only via `/api/v1`.
+3. Frontend and backend are separate deployables (Vercel / Railway). Talk only via `/api/v2` (`/api/v1` is deprecated until 2027-03-11).
 4. Append-only record; seed rows carry `sample: true`.
 5. Log a checkpoint in `handoff.md` at the end of every session.
 6. Single-user workflow: commit and push directly to `main`; use separate branches or PRs only when the owner explicitly requests them.
@@ -71,6 +71,8 @@ CI repeats the gate in `.github/workflows/security.yml`.
 Playwright MCP is configured in `.mcp.json` for driving the same flows interactively.
 
 Never run the write tests against production.
+
+Security docs live in `docs/security/`: `runbook.md`, `secrets-inventory.md`, `validation-catalogue.md` and `evidence.md`. The website enforces its CSP (constitution VII). Verify a CSP change locally with a static server that applies `frontend/vercel.json` headers before deploying.
 
 Phase D adds board-account hardening: versioned password hashes, a password policy, token ids with server-side sign-out, an 8-hour cap and a 30-minute idle sign-out. It also adds security events (`GET /api/v2/security-events`, super admin) and anonymous visit sessions. Telemetry lives in `security_events`, `visit_sessions`, `revoked_tokens` and `net_salt` (migration 0007), is kept 90 days, and never holds an IP address.
 
