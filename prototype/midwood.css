@@ -1958,3 +1958,16 @@ footer {
 .book-tools .walk-play:hover { background:#4a3b31; filter:none; }
 .book-tools .book-close:hover { background:#8f1a23; filter:none; }
 .book-tools .walk-play,.book-tools .book-close { display:inline-flex; align-items:center; justify-content:center; gap:0; }
+/* Walk tools sized to the book header: 40px on desktop, 34px on phones, glyph about 45% of the circle.
+   An invisible ring keeps the tap area at 44px. */
+.book-tools .walk-play,.book-tools .book-close { position:relative; width:40px; height:40px; min-height:40px; border-width:1.5px; box-shadow:0 1px 3px #3b2d1f40; }
+.book-tools .walk-play::after,.book-tools .book-close::after { content:""; position:absolute; inset:-4px; border-radius:50%; }
+.book-tools .walk-play .icon,.book-tools .book-close .icon { width:17px; height:17px; }
+@media (max-width:700px){
+  .field-book .book-tools { gap:12px; align-self:center; }
+  .book-tools .walk-play,.book-tools .book-close { width:34px; height:34px; min-height:34px; }
+  .book-tools .walk-play::after,.book-tools .book-close::after { inset:-5px; }
+  .book-tools .walk-play .icon,.book-tools .book-close .icon { width:15px; height:15px; }
+  .book-tools .book-close .icon { stroke-width:2.4; }
+}
+@media (max-width:700px){ .field-book .walk-caption { flex-wrap:nowrap; align-items:center; } .field-book .walk-caption .open-book-title { flex:1 1 auto; min-width:0; } .field-book .book-tools { flex:none; margin-left:auto; } }
