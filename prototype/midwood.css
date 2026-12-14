@@ -1776,7 +1776,16 @@ footer {
 .desk-dialog .request-row blockquote { margin:6px 0; padding-left:10px; border-left:2px solid #cbbfa9; white-space:pre-wrap; overflow-wrap:anywhere; }
 .desk-dialog .request-warning { color:#8a1c24; font-weight:700; }
 .desk-dialog .request-row .actions { display:flex; gap:8px; margin-top:8px; }
-.desk-dialog .request-link { margin-left:12px; }
+.desk-dialog form .primary { width:100%; justify-content:center; }
+.desk-alt { margin-top:22px; padding-top:16px; border-top:1px solid #cbbfa9; display:grid; gap:10px; }
+.desk-alt-title { margin:0 0 2px; font-weight:700; font-size:.95rem; color:#5b5446; }
+.desk-alt-link { display:grid; grid-template-columns:1fr auto; column-gap:12px; align-items:center; width:100%; text-align:left; font:inherit; color:var(--ink); background:#fffdf5; border:1px solid #918878; border-radius:3px; padding:12px 14px; cursor:pointer; transition:border-color .15s, background .15s; }
+.desk-alt-link strong { grid-column:1; font-size:1rem; }
+.desk-alt-link span { grid-column:1; font-size:.85rem; color:#5b5446; margin-top:2px; }
+.desk-alt-link b { grid-column:2; grid-row:1 / span 2; font-size:1.2rem; color:var(--red, #a61e2b); transition:transform .15s; }
+.desk-alt-link:hover { border-color:var(--ink); background:#fff; }
+.desk-alt-link:hover b { transform:translateX(3px); }
+.desk-alt-link:focus-visible { outline:3px solid #1d5fa8; outline-offset:2px; }
 .desk-dialog.wide { width:min(920px,96vw); }
 .security-log-wrap { overflow:auto; max-height:60vh; }
 .security-log { border-collapse:collapse; width:100%; font-size:.85rem; }
