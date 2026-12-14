@@ -1909,3 +1909,8 @@ footer {
 .mod-log li { display:flex; flex-wrap:wrap; gap:4px 10px; border-bottom:1px solid #e3dccd; padding-bottom:6px; }
 .mod-log time,.mod-actor,.mod-reason { color:var(--muted); }
 @media (max-width:640px){ .mod-toolbar,.mod-remove { grid-template-columns:1fr; } }
+/* New session folders share the Assembly 002 folder card. */
+.session-folder { margin:3.5rem 0 0; }
+#more-sessions .session-folder:last-child { margin-bottom:2.5rem; }
+.session-folder .proposal-cover i { white-space:nowrap; }
+.session-folder h2 { overflow-wrap:anywhere; }

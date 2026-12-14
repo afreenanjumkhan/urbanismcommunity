@@ -107,6 +107,16 @@ test("a board member places a new session with a geo tag and the pin map", async
   expect(session.mapLatitude).toBeCloseTo(40.6204, 2);
   expect(session.mapLongitude).toBeGreaterThan(-73.96);
   expect(session.mapLongitude).toBeLessThan(-73.95);
+
+  // The new session appears in Sessions as a folder card like Assembly 002.
+  await page.goto("/#/sessions");
+  const folder = page.locator(".session-folder", { hasText: title });
+  await expect(folder.locator(".catalog-tab")).toHaveText("Midwood");
+  await expect(folder.locator(".proposal-cover i")).toHaveText("Mar 20");
+  await expect(folder.locator(".tag")).toHaveText("Upcoming session");
+  await expect(folder.locator(".catalog-date")).toContainText("March 20, 2027 · Midwood Library");
+  await expect(folder).toHaveAttribute("href", `#/sessions/${code}`);
+  await expect(page.getByRole("link", { name: new RegExp(`^${title}`) })).toBeVisible();
 });
 
 test("the meeting place and the pin follow each other", async ({ page }) => {

@@ -1293,10 +1293,32 @@
 
   let boardMember=null, archiveReady=false;
   function canCreate(){return boardMember?.active && ['board','super_admin'].includes(boardMember.role);}
+  // Session dates are calendar days (YYYY-MM-DD, New York); shown without a time zone shift.
+  function sessionDay(date){
+    const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date||''));
+    if(!m)return {short:'',long:String(date||'')};
+    const d=new Date(+m[1],+m[2]-1,+m[3]);
+    return {short:d.toLocaleDateString('en-US',{month:'short',day:'numeric'}),long:d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})};
+  }
+  function sessionStatus(date){
+    const t=new Date(),today=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+    return !date?'Session':date>today?'Upcoming session':date===today?'Happening today':'Past session';
+  }
   function fillCollection(){
     const list=document.getElementById('more-sessions');
     if(!list)return;
-    list.innerHTML=Array.from(registry.values()).filter(s=>s.code!==sessionCode).map(s=>'<a class="registry-folder" href="#/sessions/'+encodeURIComponent(s.code)+'"><span class="tag">'+escape(s.neighborhood)+'</span><h2>'+escape(s.title)+'</h2><p>'+escape(s.date)+' · '+escape(s.place)+'</p><strong>Open session folder →</strong></a>').join('');
+    // New sessions use the same folder card as Assembly 002 (tab, B// cover, status, title, purpose, date and place).
+    list.innerHTML=Array.from(registry.values()).filter(s=>s.code!==sessionCode).map(s=>{
+      const day=sessionDay(s.date),status=sessionStatus(s.date);
+      const purpose=String(s.desc||'').trim(),short=purpose.length>160?purpose.slice(0,157).replace(/\s+\S*$/,'')+'…':purpose;
+      return '<a class="catalog-folder session-folder" href="#/sessions/'+encodeURIComponent(s.code)+'" aria-labelledby="sf-'+escape(s.code)+'-title sf-'+escape(s.code)+'-action">'+
+        '<span class="catalog-tab">'+escape(s.neighborhood||'Session')+'</span>'+
+        '<span class="proposal-cover" aria-hidden="true"><b>B//</b><i>'+escape(day.short)+'</i></span>'+
+        '<div><span class="tag">'+escape(status)+'</span><h2 id="sf-'+escape(s.code)+'-title">'+escape(s.title)+'</h2>'+
+        (short?'<p>'+escape(short)+'</p>':'')+
+        '<p class="catalog-date">'+escape([day.long,s.place].filter(Boolean).join(' · '))+'</p>'+
+        '<strong class="file-action" id="sf-'+escape(s.code)+'-action">Open session folder</strong></div></a>';
+    }).join('');
     const panel=document.getElementById('committee-access');
     panel.innerHTML='<div><h2>Committee desk</h2><p>'+ (canCreate()?'Signed in as '+escape(boardMember.email):'Everyone can browse. Admitted committee members can sign in to create a session folder.')+'</p></div><div class="actions">'+(canCreate()?'<button type="button" class="primary" id="new-session">Create New Session</button><button class="under" id="board-logout">Sign out</button>':'<button type="button" class="outline" id="board-login">Committee sign-in</button>')+'</div>';
     panel.querySelector('#board-login')?.addEventListener('click',()=>committeeDialog(false));
