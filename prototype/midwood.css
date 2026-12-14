@@ -1914,3 +1914,22 @@ footer {
 #more-sessions .session-folder:last-child { margin-bottom:2.5rem; }
 .session-folder .proposal-cover i { white-space:nowrap; }
 .session-folder h2 { overflow-wrap:anywhere; }
+
+/* Live session maps (Midwood and new sessions): street tiles that zoom and pan inside the session area. */
+.survey-map.live { cursor:grab; user-select:none; touch-action:none; background:#e8e3d6; }
+.survey-map.live.dragging { cursor:grabbing; }
+.survey-map.live:focus-visible { outline:3px solid #1d5fa8; outline-offset:2px; }
+.survey-map.live .map-tiles { position:absolute; inset:0; overflow:hidden; z-index:0; }
+.survey-map.live .map-tiles img { position:absolute; max-width:none; pointer-events:none; }
+.survey-map.live .north { left:10px; right:auto; top:10px; z-index:3; }
+.survey-map.live .map-pin-stack { z-index:2; }
+.survey-map.live .pin-map-controls { z-index:5; }
+.survey-map.live .pin-map-controls button { margin:0; }
+.survey-map.live.editing { cursor:crosshair; }
+.survey-map.live .point-target { pointer-events:none; }
+.survey-map.live .point-target:focus-visible { outline:3px solid #1d5fa8; outline-offset:-3px; }
+.survey-map.live .cross-pin { z-index:3; }
+#projector-map .pin-map-controls { right:8px; top:8px; gap:6px; }
+#projector-map .pin-map-controls button { width:clamp(30px,2.2vw,44px); height:clamp(30px,2.2vw,44px); }
+@media (max-width:560px){ .survey-map.live .pin-map-controls button { width:36px; height:36px; } }
+.survey-map.live .pin-map-credit { z-index:4; font-size:clamp(.6rem,.6vw,.75rem); }

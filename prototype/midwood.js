@@ -160,7 +160,7 @@
       located.forEach(v=>add(v.point,'<span class="map-pin voice-pin" data-voice="'+escape(v.id)+'" style="--pin:'+topics[v.category]+'" title="'+escape(v.place)+'"><span></span></span>'));
       host.innerHTML=surface([...stacks.values()].map(s=>'<div class="map-pin-stack" style="'+mapPosition(s.point)+'">'+s.pins+'</div>').join(''));
       host.querySelector('.survey-map').setAttribute('aria-label','Live map of Midwood with '+located.length+' field '+(located.length===1?'note':'notes'));
-      host.querySelector('.survey-map').setAttribute('role','img');
+      host.querySelector('.survey-map').setAttribute('role','group');
     }
     const onScreen=new Set(feedOrder.length?Array.from({length:Math.min(shown(),feedOrder.length)},(_,i)=>feedOrder[(feedAt+i)%feedOrder.length].id):[]);
     host.querySelectorAll('.voice-pin').forEach(pin=>{
@@ -1095,28 +1095,20 @@
   const escape = value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const midpoint=()=>[(geo.north+geo.south)/2,(geo.west+geo.east)/2];
   const isPoint = p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=geo.south&&p[0]<=geo.north&&p[1]>=geo.west&&p[1]<=geo.east;
-  const mapPosition = p=>'left:'+100*(p[1]-geo.west)/(geo.east-geo.west)+'%;top:'+100*(geo.north-p[0])/(geo.north-geo.south)+'%';
+  const mapPosition = p=>'--lat:'+p[0]+';--lon:'+p[1]+';left:'+100*(p[1]-geo.west)/(geo.east-geo.west)+'%;top:'+100*(geo.north-p[0])/(geo.north-geo.south)+'%';
   const choices = list=>list.map(([value,label])=>'<option value="'+escape(value)+'">'+escape(label)+'</option>').join('');
   function mapNotice(){
     return connected()?'Map pins enter the shared record immediately. You can contribute anonymously.':'Local preview · Pins are visible in this tab for this visit. No sign-in is needed.';
   }
   function sourceLine(){
-    return mapCode===sessionCode?midwoodSource:'<small class="map-source">Map tiles © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></small>';
+    return '<small class="map-source">Drag to move · scroll, pinch or +/− to zoom · Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></small>';
   }
   function basemap(){
-    if(mapCode===sessionCode)return '<img src="'+media+'field-map.webp" width="1500" height="1388" alt="Street grid around Newkirk Plaza, Flatbush Junction and Avenue J">';
-    const z=Math.min(16,Math.round(Math.log2(3*360/(geo.east-geo.west)))),n=2**z,tx=lon=>(lon+180)/360*n,ty=lat=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n;
-    const left=tx(geo.west),right=tx(geo.east),top=ty(geo.north),bottom=ty(geo.south);
-    let tiles='';
-    for(let x=Math.floor(left);x<right;x++)for(let y=Math.floor(top);y<bottom;y++){
-      tiles+='<img alt="" src="https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png" style="left:'+100*(x-left)/(right-left)+'%;top:'+100*(y-top)/(bottom-top)+'%;width:'+100/(right-left)+'%;height:'+100/(bottom-top)+'%">';
-    }
-    return '<div class="map-tiles" role="img" aria-label="Street map of '+escape(mapName())+'">'+tiles+'</div>';
+    return '<div class="map-tiles" role="img" aria-label="Street map of '+escape(mapName())+'"></div>';
   }
   function surface(contents,edit=false){
     return '<div class="survey-map'+(edit?' editing':'')+'">'+basemap()+'<span class="north" aria-hidden="true">↑ N</span>'+contents+'</div>';
   }
-  const midwoodSource='<small class="map-source">Street geometry · <a href="https://data.cityofnewyork.us/d/inkn-q76z">NYC Office of Technology and Innovation</a></small>';
   function items(){
     return [...mapPlaces().map(p=>({...p,point:sites[p.id],category:'Journal',color:'#a32028'})),...Array.from(pinsFor(mapCode).values(),p=>({...p,color:topics[p.category]}))];
   }
@@ -1234,6 +1226,8 @@
     function paint(){
       editor.hidden=select.value!=='custom';
       if(point)target.firstElementChild.style.cssText=mapPosition(point);
+      const live=liveMaps.get(editor.querySelector('.survey-map'));
+      if(live){live.onTap=(lat,lon)=>setPoint(lat,lon);if(!editor.hidden){live.draw();if(point)live.reveal(point);}}
       form.querySelector('#point-readout').textContent=point?'Pin at '+point[0].toFixed(5)+', '+point[1].toFixed(5):'';
     }
     function setPoint(lat,lon){
@@ -1627,6 +1621,118 @@
     });
     return {box:wrap,map:box,draw,place,get pin(){return state.pin;},get centre(){return [view.lat,view.lon];}};
   }
+  // Session maps (Midwood and every new session): live street tiles that zoom and pan like the
+  // Create Session map, but held to the session's own area. Pins carry --lat/--lon and are projected.
+  const liveMaps=new WeakMap(),liveViews=new Map();
+  function liveSurvey(box){
+    if(liveMaps.has(box))return liveMaps.get(box);
+    const MAXZ=18,PAD=.06,b=geo,projected=Boolean(box.closest('#projector-map')),key='projector|'+mapCode;
+    const wx=(lon,z)=>(lon+180)/360*256*2**z,wy=(lat,z)=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*256*2**z;
+    const lonOf=(x,z)=>x/(256*2**z)*360-180,latOf=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/(256*2**z))))*180/Math.PI;
+    const padLon=(b.east-b.west)*PAD,padLat=(b.north-b.south)*PAD,area={west:b.west-padLon,east:b.east+padLon,north:b.north+padLat,south:b.south-padLat};
+    const size=()=>[box.clientWidth,box.clientHeight];
+    const fitZ=()=>{const [W,H]=size();if(!W||!H)return 14;return Math.min(Math.log2(W/(wx(area.east,0)-wx(area.west,0))),Math.log2(H/(wy(area.south,0)-wy(area.north,0))));};
+    const saved=projected?liveViews.get(key):null;
+    const view=saved?{...saved}:{lat:(b.north+b.south)/2,lon:(b.west+b.east)/2,zoom:null};
+    const tiles=box.querySelector('.map-tiles')||box.insertAdjacentElement('afterbegin',el('div',null,'map-tiles'));
+    box.classList.add('live');
+    const editing=box.classList.contains('editing');
+    if(!editing&&!box.hasAttribute('role')){box.tabIndex=0;box.setAttribute('role','application');box.setAttribute('aria-label','Map of '+mapName()+'. Drag to move, scroll or pinch to zoom. Keyboard: arrow keys move the map, plus and minus zoom.');}
+    const controls=el('div',null,'pin-map-controls'),level=el('span',null,'pin-map-level');level.setAttribute('aria-hidden','true');
+    const control=(name,label,fn)=>{const c=el('button');c.type='button';c.title=label;c.setAttribute('aria-label',label);c.append(uiIcon(name));c.onclick=e=>{e.preventDefault();e.stopPropagation();fn();};return c;};
+    const zoomIn=control('plus','Zoom in',()=>zoomAt(view.zoom+1)),zoomOut=control('minus','Zoom out',()=>zoomAt(view.zoom-1));
+    const toHome=control('home','Show all of '+mapName(),()=>{view.lat=(b.north+b.south)/2;view.lon=(b.west+b.east)/2;view.zoom=fitZ();draw();});
+    const group=el('div',null,'pin-map-zoom');group.append(zoomIn,level,zoomOut);controls.append(group,toHome);
+    box.append(controls);
+    if(projected){const credit=el('small',null,'pin-map-credit');credit.append('© OpenStreetMap contributors');box.append(credit);}
+    const cache=new Map();
+    const api={draw,onTap:null,reveal(p){const z=view.zoom??fitZ(),[W,H]=size(),x=wx(p[1],z)-wx(view.lon,z),y=wy(p[0],z)-wy(view.lat,z);if(Math.abs(x)>W/2-30||Math.abs(y)>H/2-30){view.lat=p[0];view.lon=p[1];draw();}}};
+    function clampView(){
+      const min=fitZ();if(view.zoom===null||view.zoom<min)view.zoom=min;view.zoom=Math.min(MAXZ,view.zoom);
+      const z=view.zoom,[W,H]=size(),L=wx(area.west,z),R=wx(area.east,z),T=wy(area.north,z),B=wy(area.south,z);
+      let cx=wx(view.lon,z),cy=wy(view.lat,z);
+      cx=R-L<=W?(L+R)/2:Math.max(L+W/2,Math.min(R-W/2,cx));cy=B-T<=H?(T+B)/2:Math.max(T+H/2,Math.min(B-H/2,cy));
+      view.lon=lonOf(cx,z);view.lat=latOf(cy,z);
+    }
+    function draw(){
+      const [W,H]=size();if(!W||!H)return;
+      clampView();
+      const z=view.zoom,tz=Math.max(0,Math.min(MAXZ,Math.round(z))),k=2**(z-tz),T=256*k,n=2**tz;
+      const fx=wx(view.lon,tz)/256,fy=wy(view.lat,tz)/256,seen=new Set();
+      for(let x=Math.floor(fx-W/2/T);x<=Math.floor(fx+W/2/T);x++)for(let y=Math.floor(fy-H/2/T);y<=Math.floor(fy+H/2/T);y++){
+        if(y<0||y>=n||x<0||x>=n)continue;const id=tz+'/'+x+'/'+y;
+        let img=cache.get(id);
+        if(!img){img=document.createElement('img');img.alt='';img.draggable=false;img.src='https://tile.openstreetmap.org/'+id+'.png';cache.set(id,img);}
+        img.style.cssText='left:'+(W/2+(x-fx)*T)+'px;top:'+(H/2+(y-fy)*T)+'px;width:'+(T+.5)+'px;height:'+(T+.5)+'px';seen.add(img);
+        if(img.parentNode!==tiles)tiles.append(img);
+      }
+      for(const img of [...tiles.children])if(!seen.has(img))img.remove();
+      if(cache.size>300)for(const [id,img] of cache)if(!seen.has(img))cache.delete(id);
+      const cx=wx(view.lon,z),cy=wy(view.lat,z);
+      for(const m of box.querySelectorAll('.map-pin-stack,.cross-pin')){
+        const lat=parseFloat(m.style.getPropertyValue('--lat')),lon=parseFloat(m.style.getPropertyValue('--lon'));
+        if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+        m.style.left=(W/2+wx(lon,z)-cx)+'px';m.style.top=(H/2+wy(lat,z)-cy)+'px';
+      }
+      const min=fitZ(),times=Math.round(2**(z-min));
+      level.textContent=times+'×';zoomIn.disabled=z>=MAXZ-1e-6;zoomOut.disabled=z<=min+1e-6;toHome.disabled=z<=min+1e-6;
+      if(projected)liveViews.set(key,{...view});
+    }
+    const fromPixel=(px,py)=>{const [W,H]=size(),z=view.zoom;return [latOf(wy(view.lat,z)+py-H/2,z),lonOf(wx(view.lon,z)+px-W/2,z)];};
+    function zoomAt(z,px,py){
+      const [W,H]=size();if(px===undefined){px=W/2;py=H/2;}
+      z=Math.max(fitZ(),Math.min(MAXZ,z));if(Math.abs(z-view.zoom)<1e-6)return;
+      const [lat,lon]=fromPixel(px,py);view.zoom=z;view.lon=lonOf(wx(lon,z)-(px-W/2),z);view.lat=latOf(wy(lat,z)-(py-H/2),z);draw();
+    }
+    const local=e=>{const r=box.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+    const pointers=new Map();let drag=null,pinch=null;
+    box.addEventListener('pointerdown',e=>{
+      if(e.target.closest('.pin-map-controls,.map-pin,a'))return;
+      pointers.set(e.pointerId,local(e));
+      if(pointers.size===1)drag={id:e.pointerId,start:local(e),cx:wx(view.lon,view.zoom),cy:wy(view.lat,view.zoom),moved:false};
+      if(pointers.size===2){const [p,q]=[...pointers.values()];pinch={dist:Math.hypot(p[0]-q[0],p[1]-q[1])||1,zoom:view.zoom};if(drag)drag.moved=true;}
+    });
+    box.addEventListener('pointermove',e=>{
+      if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,local(e));
+      if(pinch&&pointers.size>=2){const [p,q]=[...pointers.values()];zoomAt(pinch.zoom+Math.log2(Math.hypot(p[0]-q[0],p[1]-q[1])/pinch.dist),(p[0]+q[0])/2,(p[1]+q[1])/2);return;}
+      if(!drag)return;const [x,y]=local(e),dx=x-drag.start[0],dy=y-drag.start[1];
+      if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+      if(!drag.moved){drag.moved=true;box.classList.add('dragging');try{box.setPointerCapture(e.pointerId);}catch{}}
+      const z=view.zoom;view.lon=lonOf(drag.cx-dx,z);view.lat=latOf(drag.cy-dy,z);draw();
+    });
+    const end=e=>{
+      if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);
+      if(pointers.size<2)pinch=null;
+      if(pointers.size===0){
+        if(drag&&!drag.moved&&e.type==='pointerup'&&api.onTap){const [x,y]=local(e),[lat,lon]=fromPixel(x,y);api.onTap(lat,lon);}
+        drag=null;box.classList.remove('dragging');
+      }else if(drag){drag.moved=true;const [p]=[...pointers.values()];drag.start=p;drag.cx=wx(view.lon,view.zoom);drag.cy=wy(view.lat,view.zoom);}
+    };
+    box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
+    let lastWheel=0;
+    box.addEventListener('wheel',e=>{e.preventDefault();const now=Date.now();if(now-lastWheel<220||Math.abs(e.deltaY)<2)return;lastWheel=now;const [x,y]=local(e);zoomAt(view.zoom+(e.deltaY<0?1:-1),x,y);},{passive:false});
+    box.addEventListener('dblclick',e=>{if(e.target.closest('.pin-map-controls,.map-pin,a'))return;e.preventDefault();const [x,y]=local(e);zoomAt(view.zoom+1,x,y);});
+    box.addEventListener('keydown',e=>{
+      if(e.target!==box)return;
+      if(e.key==='+'||e.key==='='){e.preventDefault();zoomAt(view.zoom+1);return;}
+      if(e.key==='-'||e.key==='_'){e.preventDefault();zoomAt(view.zoom-1);return;}
+      const d={ArrowUp:[0,-60],ArrowDown:[0,60],ArrowLeft:[-60,0],ArrowRight:[60,0]}[e.key];if(!d)return;e.preventDefault();
+      const z=view.zoom;view.lon=lonOf(wx(view.lon,z)+d[0],z);view.lat=latOf(wy(view.lat,z)+d[1],z);draw();
+    });
+    new ResizeObserver(()=>draw()).observe(box);
+    liveMaps.set(box,api);draw();return api;
+  }
+  // Any session map that appears on the page goes live; pins added later are projected on the next frame.
+  const pendingMaps=new Set();let mapFrame=0;
+  new MutationObserver(list=>{
+    for(const m of list)for(const node of m.addedNodes){
+      if(node.nodeType!==1||node.parentElement?.classList.contains('map-tiles'))continue;
+      const own=node.closest?.('.survey-map');
+      if(own)pendingMaps.add(own);
+      node.querySelectorAll?.('.survey-map').forEach(x=>pendingMaps.add(x));
+    }
+    if(pendingMaps.size&&!mapFrame)mapFrame=requestAnimationFrame(()=>{mapFrame=0;for(const box of pendingMaps){if(box.isConnected){const live=liveMaps.get(box);live?live.draw():liveSurvey(box);}}pendingMaps.clear();});
+  }).observe(document.body,{childList:true,subtree:true});
   let fieldSeq=0;
   function field(labelText,iconName,control,hint){
     const box=el('div',null,'field'),target=control.matches('input,textarea,select')?control:control.querySelector('input,textarea,select');
