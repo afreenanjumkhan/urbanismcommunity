@@ -1948,3 +1948,13 @@ footer {
 .book-tools .walk-play:hover,.book-tools .book-close:hover { filter:brightness(1.12); transform:translateY(-1px); }
 .book-tools .walk-play:focus-visible,.book-tools .book-close:focus-visible { outline:3px solid #1d5fa8; outline-offset:2px; }
 .field-book .book-tools { gap:10px; }
+/* Walk tools, refined: theme tones, flat glyphs, optically centered. */
+.book-tools .walk-play { background:#3b2f27; border-color:#f3e7d3; }
+.book-tools .book-close { background:var(--red); border-color:#f3e7d3; }
+.book-tools .walk-play .icon,.book-tools .book-close .icon { display:block; margin:0 !important; vertical-align:0; color:#fff4e2; }
+.book-tools .walk-play .icon { width:18px; height:18px; fill:currentColor; stroke:none; }
+.book-tools .walk-play[title^="Play"] .icon { transform:translateX(1.5px); }
+.book-tools .book-close .icon { width:18px; height:18px; stroke-width:2.6; }
+.book-tools .walk-play:hover { background:#4a3b31; filter:none; }
+.book-tools .book-close:hover { background:#8f1a23; filter:none; }
+.book-tools .walk-play,.book-tools .book-close { display:inline-flex; align-items:center; justify-content:center; gap:0; }
