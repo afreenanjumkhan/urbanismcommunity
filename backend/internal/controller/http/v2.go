@@ -1,9 +1,11 @@
 package http
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -79,6 +81,7 @@ func (c *Controller) v2Routes(r chi.Router) {
 		r.Put("/likes/me", c.likeV2(true))
 		r.Delete("/likes/me", c.likeV2(false))
 	})
+	r.Get("/materials/{materialId}/file", c.getMaterialFile)
 	r.Post("/recordings", c.createRecording)
 	r.Get("/recordings/{recordingId}", c.getRecordingV2)
 
@@ -290,26 +293,111 @@ func (c *Controller) listSessionMaterials(w http.ResponseWriter, r *http.Request
 	writeJSON(w, 200, v)
 }
 
+// createSessionMaterial files an upload: multipart/form-data with a "material" part (JSON
+// details) followed by a "file" part. Board members only, checked before the body is read.
 func (c *Controller) createSessionMaterial(w http.ResponseWriter, r *http.Request) {
-	s, ok := c.session(w, r)
-	if !ok {
-		return
+	u, err := c.identity(r)
+	if err == nil && !service.CanCreateSession(u) {
+		err = service.ErrForbidden
 	}
-	var in domain.Material
-	if err := decode(r, &in); err != nil {
-		c.fail(w, r, err)
-		return
-	}
-	if err := parentMatches(&in.SessionID, s.ID); err != nil {
-		c.fail(w, r, err)
-		return
-	}
-	v, err := c.svc.Materials.Create(r.Context(), in)
 	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
+	s, ok := c.session(w, r)
+	if !ok {
+		return
+	}
+	longTransfer(w)
+	in, data, err := readUpload(w, r)
+	if err == nil {
+		err = parentMatches(&in.SessionID, s.ID)
+	}
+	var v *domain.Material
+	if err == nil {
+		v, err = c.svc.Materials.Upload(r.Context(), u, in, data)
+	}
+	target := "session:" + s.ID
+	if v != nil {
+		target = "material:" + v.ID
+	}
+	c.event(r, "material_upload", outcome(err), u.Email, target, "")
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Location", "/api/v2/materials/"+v.ID+"/file")
 	writeJSON(w, http.StatusCreated, v)
+}
+
+// longTransfer gives files on slow phone connections more than the server's usual 30 seconds.
+func longTransfer(w http.ResponseWriter) {
+	rc, until := http.NewResponseController(w), time.Now().Add(5*time.Minute)
+	_ = rc.SetReadDeadline(until)
+	_ = rc.SetWriteDeadline(until)
+}
+
+func readUpload(w http.ResponseWriter, r *http.Request) (domain.Material, []byte, error) {
+	var in domain.Material
+	tooLarge := domain.Invalid("This file is larger than 25 MB.")
+	r.Body = http.MaxBytesReader(w, r.Body, service.MaxMaterialBytes+1<<20)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return in, nil, domain.Invalid("send multipart/form-data with a material part and a file part")
+	}
+	details := false
+	for {
+		p, err := mr.NextPart()
+		if err != nil {
+			return in, nil, domain.Invalid("The upload was incomplete. Please try again.")
+		}
+		switch p.FormName() {
+		case "material":
+			dec := json.NewDecoder(io.LimitReader(p, 64<<10))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&in); err != nil {
+				return in, nil, domain.Invalid("the material part must be JSON")
+			}
+			details = true
+		case "file":
+			if !details {
+				return in, nil, domain.Invalid("the material part must come before the file")
+			}
+			data, err := io.ReadAll(io.LimitReader(p, service.MaxMaterialBytes+1))
+			var limit *http.MaxBytesError
+			if errors.As(err, &limit) || len(data) > service.MaxMaterialBytes {
+				return in, nil, tooLarge
+			}
+			if err != nil {
+				return in, nil, domain.Invalid("The upload was interrupted. Please try again.")
+			}
+			return in, data, nil
+		}
+	}
+}
+
+// getMaterialFile serves an uploaded file. Images may be shown in place; everything else, and
+// any ?download=1 request, is sent as an attachment. Answers are revalidated each time, so a
+// file removed by moderation stops being available at once.
+func (c *Controller) getMaterialFile(w http.ResponseWriter, r *http.Request) {
+	id, ok := c.pathID(w, r, "materialId")
+	if !ok {
+		return
+	}
+	f, err := c.svc.Materials.File(r.Context(), id)
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	kind := "attachment"
+	if strings.HasPrefix(f.MimeType, "image/") && r.URL.Query().Get("download") == "" {
+		kind = "inline"
+	}
+	w.Header().Set("Content-Type", f.MimeType)
+	w.Header().Set("Content-Disposition", mime.FormatMediaType(kind, map[string]string{"filename": f.FileName}))
+	w.Header().Set("Cache-Control", "no-cache")
+	longTransfer(w)
+	http.ServeContent(w, r, "", f.CreatedAt, bytes.NewReader(f.Data))
 }
 
 func (c *Controller) tallyV2(w http.ResponseWriter, r *http.Request) {

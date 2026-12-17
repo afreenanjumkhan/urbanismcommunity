@@ -83,8 +83,7 @@ type MaterialCategory string
 
 var MaterialCategories = []MaterialCategory{"panel", "slides", "handout", "report", "other"}
 
-// Material is metadata about a file shared for a session. Bytes live in object
-// storage (phase 2); phase 1 keeps bytes in the browser and syncs metadata only.
+// Material describes a file shared for a session. The bytes are a MaterialFile (spec 009).
 type Material struct {
 	ID          string           `json:"id"`
 	SessionID   string           `json:"sessionId"`
@@ -97,6 +96,13 @@ type Material struct {
 	MediaID     string           `json:"mediaId"`
 	Size        int64            `json:"size"`
 	Created     string           `json:"created"`
+}
+
+// MaterialFile is a material together with its stored bytes.
+type MaterialFile struct {
+	Material
+	Data      []byte
+	CreatedAt time.Time
 }
 
 // Vote records one client's choice on a session poll.

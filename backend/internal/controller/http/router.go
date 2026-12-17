@@ -341,7 +341,15 @@ func (c *Controller) listMaterials(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, v)
 }
 
+// createMaterial (v1) files metadata only. Like every upload it needs a board sign-in (spec 009).
 func (c *Controller) createMaterial(w http.ResponseWriter, r *http.Request) {
+	if u, err := c.identity(r); err != nil || !service.CanCreateSession(u) {
+		if err == nil {
+			err = service.ErrForbidden
+		}
+		c.fail(w, r, err)
+		return
+	}
 	var in domain.Material
 	if err := decode(r, &in); err != nil {
 		c.fail(w, r, err)

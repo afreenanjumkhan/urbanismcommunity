@@ -37,6 +37,11 @@ type ReplyRepository interface {
 type MaterialRepository interface {
 	List(ctx context.Context) ([]Material, error)
 	Create(ctx context.Context, m *Material) error
+	// CreateWithFile stores a material and its bytes together, or neither.
+	CreateWithFile(ctx context.Context, m *Material, data []byte) error
+	// File returns a material the public may see, with its bytes.
+	File(ctx context.Context, id string) (*MaterialFile, error)
+	StoredBytes(ctx context.Context) (int64, error)
 }
 
 type VoteRepository interface {

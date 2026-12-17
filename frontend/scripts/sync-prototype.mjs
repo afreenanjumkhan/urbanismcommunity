@@ -35,6 +35,12 @@ swap('children:[A.poll&&A.options.length>0&&(0,b.jsxs)("div",{className:"sidebar
 swap('(t.materials||[]).filter(u=>u.sessionId===A.id).length," ","materials"',
   '(t.materials||[]).filter(u=>u.sessionId===A.id).length+(A.code==="FN4A2F37D"?3:0)," ","materials"');
 swap('new Blob([f,u],{type:"text/markdown;charset=utf-8"})','new Blob([f,u,window.fnRecordSources(A.code)],{type:"text/markdown;charset=utf-8"})');
+// Spec 009: uploads happen on the session's Records page, and files come from the server.
+swap('onUpload:()=>s(!0)','onUpload:()=>window.fnOpenRecords(z.code)');
+swap('className:"button red",onClick:()=>s(!0),children:[(0,M.jsx)(Bt,{size:17}),"Upload materials"]','className:"button red",onClick:()=>window.fnOpenRecords(""),children:[(0,M.jsx)(Bt,{size:17}),"Upload materials"]');
+swap('async function js(A){let t=await Fu(A.mediaId);','async function js(A){let t=await window.fnMaterialFile(A)||await Fu(A.mediaId);');
+swap('Uploaded materials are saved in this browser in this prototype.','Files are kept with the session record.');
+swap('Prototype uploads are saved in this browser.','Committee members upload from the Records page of each session.');
 swap('kJ,{sessions:A.sessions,sessionId:z?.id','kJ,{sessions:z?[z]:A.sessions,sessionId:z?.id');
 html=html.replace('document.referrer.split("#")[0]+"#/sessions/FN4A2F37D/assembly"', 'document.referrer.split("#")[0]+"#/sessions/"+encodeURIComponent(location.hash.split("/")[2])+"/assembly"');
 swap('navigator.clipboard.writeText(location.href)','navigator.clipboard.writeText(document.documentElement.classList.contains("record-frame")?document.referrer.split("#")[0]+"#/sessions/"+encodeURIComponent(location.hash.split("/")[2])+"/assembly":location.href)');

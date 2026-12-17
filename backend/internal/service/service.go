@@ -407,7 +407,7 @@ func (s *ReplyService) Create(ctx context.Context, in domain.Reply) (*domain.Rep
 	return &in, nil
 }
 
-// ---- Materials (metadata only in phase 1) ----
+// ---- Materials ----
 
 type MaterialService struct {
 	repo domain.MaterialRepository
@@ -433,10 +433,22 @@ func (s *MaterialService) ListForSession(ctx context.Context, sessionID string) 
 	return out, nil
 }
 
+// Create files metadata only (API v1 and older clients). New uploads use Upload.
 func (s *MaterialService) Create(ctx context.Context, in domain.Material) (*domain.Material, error) {
+	if err := s.prepare(&in); err != nil {
+		return nil, err
+	}
+	if err := s.repo.Create(ctx, &in); err != nil {
+		return nil, err
+	}
+	return &in, nil
+}
+
+// prepare cleans and checks the details of a material.
+func (s *MaterialService) prepare(in *domain.Material) error {
 	in.Title = clean(in.Title, maxTitle)
 	if in.Title == "" || in.SessionID == "" || in.FileName == "" || in.MimeType == "" || in.MediaID == "" {
-		return nil, domain.Invalid("title, sessionId, fileName, mimeType and mediaId are required")
+		return domain.Invalid("title, sessionId, fileName, mimeType and mediaId are required")
 	}
 	valid := false
 	for _, c := range domain.MaterialCategories {
@@ -445,10 +457,10 @@ func (s *MaterialService) Create(ctx context.Context, in domain.Material) (*doma
 		}
 	}
 	if !valid {
-		return nil, domain.Invalid("category must be panel, slides, handout, report, or other")
+		return domain.Invalid("category must be panel, slides, handout, report, or other")
 	}
 	if in.Size <= 0 {
-		return nil, domain.Invalid("size must be positive")
+		return domain.Invalid("size must be positive")
 	}
 	in.Description = clean(in.Description, maxText)
 	in.CreditedTo = clean(in.CreditedTo, maxName)
@@ -458,10 +470,7 @@ func (s *MaterialService) Create(ctx context.Context, in domain.Material) (*doma
 	if _, err := time.Parse(time.RFC3339, in.Created); err != nil {
 		in.Created = s.now().UTC().Format(time.RFC3339)
 	}
-	if err := s.repo.Create(ctx, &in); err != nil {
-		return nil, err
-	}
-	return &in, nil
+	return nil
 }
 
 // ---- Votes ----

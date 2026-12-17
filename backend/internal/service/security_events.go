@@ -24,7 +24,7 @@ var (
 	secretLike = regexp.MustCompile(`[A-Za-z0-9_\-+/=.]{32,}`)
 	ipv4Like   = regexp.MustCompile(`\b\d{1,3}(\.\d{1,3}){3}\b`)
 	ipv6Like   = regexp.MustCompile(`\b[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}\b`)
-	actions    = map[string]bool{"login": true, "login_failed": true, "logout": true, "invite": true, "activate": true, "revoke": true, "role_change": true, "rate_limited": true, "csp_violation": true, "origin_denied": true, "access_request": true, "approve": true, "decline": true}
+	actions    = map[string]bool{"login": true, "login_failed": true, "logout": true, "invite": true, "activate": true, "revoke": true, "role_change": true, "rate_limited": true, "csp_violation": true, "origin_denied": true, "access_request": true, "approve": true, "decline": true, "moderate": true, "material_upload": true}
 )
 
 // scrub removes anything that could be a token, key or address, then caps the length.

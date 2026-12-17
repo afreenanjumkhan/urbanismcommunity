@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/go-chi/cors"
@@ -69,6 +70,9 @@ type statusWriter struct {
 	status int
 }
 
+// Unwrap lets http.ResponseController reach the connection (longer deadlines for files).
+func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 func (s *statusWriter) WriteHeader(code int) { s.status = code; s.ResponseWriter.WriteHeader(code) }
 
 func Logger(log *slog.Logger) func(http.Handler) http.Handler {
@@ -107,12 +111,13 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 	})
 }
 
-// BodyLimit caps request bodies so a single client cannot exhaust memory. Recording uploads
-// set their own, larger cap in their handler.
+// BodyLimit caps request bodies so a single client cannot exhaust memory. Recording and
+// session-file uploads set their own, larger cap in their handler.
 func BodyLimit(n int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/recordings" || r.URL.Path == "/api/v2/recordings") {
+			if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/recordings" || r.URL.Path == "/api/v2/recordings" ||
+				(strings.HasPrefix(r.URL.Path, "/api/v2/sessions/") && strings.HasSuffix(r.URL.Path, "/materials"))) {
 				next.ServeHTTP(w, r)
 				return
 			}

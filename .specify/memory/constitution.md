@@ -60,7 +60,7 @@ information; unsafe, illegal or explicit; off-topic or duplicate). Removal is ne
   materials are left out. Replies to a removed entry stay readable; nothing new can be added
   under removed content.
 - **Files are erased.** Voice-note audio of a removed entry is erased for good and does not
-  come back on restore.
+  come back on restore. Session files (v1.6.0) are hidden with their record and come back on restore.
 - **Logged for good.** Every removal (with a required reason), restoration and session edit is
   written to a permanent moderation log (who, when, what, why) and to the security log.
 - **Sessions may be edited.** The super admin may overwrite a session's title, date, place,
@@ -72,8 +72,9 @@ information; unsafe, illegal or explicit; off-topic or duplicate). Removal is ne
 Seed content is flagged
 `sample: true` and stays distinguishable from real contributions. Personal
 slices (bookmarks, attending, notebook) remain on-device; shared slices
-(sessions, entries, replies, votes, appreciation, material metadata) are
-persisted server-side.
+(sessions, entries, replies, votes, appreciation, session materials and
+their files) are persisted server-side. Only board members upload session
+files; everyone can open them. Location data is removed from JPEG photos (v1.6.0, spec 009).
 
 ### V. Anonymous by Default, Minimal Data
 Public reading and contributions remain anonymous by default. Board accounts
@@ -137,4 +138,4 @@ This constitution supersedes ad-hoc practice. Amendments require a short
 rationale appended to `handoff.md` and a version bump below. Reviews check
 layering (II), prototype parity (I), the append-only rule (IV), and the security baseline (VII) first.
 
-**Version**: 1.5.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-14
+**Version**: 1.6.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-16

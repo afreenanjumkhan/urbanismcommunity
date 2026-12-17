@@ -1,7 +1,7 @@
 import './privacy';
 import '../../prototype/midwood.css';
 import '../../prototype/midwood.js';
-import { api } from './api';
+import { api, fileURL, recordingURL } from './api';
 import { auth } from './auth';
 
 if (api.enabled) {
@@ -9,6 +9,7 @@ if (api.enabled) {
     read: api.state, entries: api.entries, journal: api.journal, addNote: api.createEntry, createSession: api.createSession,
     activate: auth.activate, login: auth.login, logout: auth.logout, me: auth.me,
     requestAccess: auth.requestAccess, accessRequests: auth.accessRequests, decideRequest: auth.decideRequest, securityEvents: auth.securityEvents, visitSummaries: auth.visitSummaries,
+    uploadMaterial: auth.uploadMaterial, fileURL, recordingURL,
     members: auth.members, invite: auth.invite, revoke: auth.revoke,
     moderationItems: auth.moderationItems, moderationActions: auth.moderationActions, removeContent: auth.removeContent,
     restoreContent: auth.restoreContent, editSession: auth.editSession

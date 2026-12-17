@@ -37,7 +37,11 @@ Further rules:
 | Reply | body entryId | Must match the URL |
 | Material | title | Required, ≤ 120 |
 | Material | category | panel, slides, handout, report or other |
-| Material | size | Must be > 0 |
+| Material | file | ≤ 25 MB, not empty, 5 GB in all; allowed extension, and content that matches it |
+| Material | size, media type | Set by the server from the file |
+| Material | uploader | Board members only |
+| Material | JPEG | Exif and XMP (with location) removed |
+| Material | download | Images inline, everything else as an attachment |
 | Material | description | ≤ 4000 |
 | Material | creditedTo | ≤ 80 |
 | Recording | file | ≤ 8 MB, audio magic bytes (WebM, Ogg, MP4, WAV, MP3) |

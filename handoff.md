@@ -556,3 +556,13 @@ Both run in CI.
 - f121e14: session maps (session map page, projector, field-note pin picker) use live OSM tiles via `liveSurvey()` in `prototype/midwood.js`. Drag, wheel, pinch and +/- zoom, plus "Show all of <area>". Zoom is limited to the session bounds plus 6% padding, up to level 18. Pins carry `--lat/--lon` from `mapPosition` and are projected on each draw. A MutationObserver makes every new `.survey-map` live. Only the projector keeps its view across redraws. `field-map.webp` is no longer used.
 - Known old quirk: the field-note form's input handler clears the first `<output>`, which is `#point-readout`.
 - Local suite: 32 passed, 2 skipped. Both commits are frontend-only, so a push needs Vercel only.
+
+## Checkpoint 2026-12-16: Records page and server-stored files (spec 009, constitution v1.6.0; local, not pushed)
+- Already live since the last checkpoint: 414a491 (session facts), ce69f53, 0a8cf59 and 6f05707 (walk-book buttons).
+- Cause of the failed JPEG uploads: files were saved in the uploader's browser, which refuses without storage consent. Nobody else could open them either.
+- Amendment rationale: a shared record needs shared files, so the bytes now live in Postgres (migration 0010, `material_files`). Uploads are limited to board members to keep the public site from becoming open file hosting.
+- The Records page is now native (`fillRecord()` in `prototype/midwood.js`), with no frame and one sign-in. Open Assembly still uses the frame.
+- Fixed: `moderate` was missing from the allowed security events, so moderation was never written to the security log. The moderation log itself was complete.
+- Known limit: photos on neighbors' comments are still kept only in their own browser.
+- Tests: Go all pass; Playwright 34 passed, 2 skipped.
+- Deploy order: Railway first (migration 0010), then Vercel.

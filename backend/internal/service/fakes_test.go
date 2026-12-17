@@ -21,11 +21,12 @@ type memRepos struct {
 	journal   []domain.JournalPost
 	recs      []domain.Recording
 	modLog    []domain.ModerationAction
-	removed   map[string]bool // kind/id
+	removed   map[string]bool   // kind/id
+	files     map[string][]byte // material id -> bytes
 }
 
 func newMem() *memRepos {
-	return &memRepos{votes: map[string]map[string]int{}, likes: map[string]map[string]bool{}, removed: map[string]bool{}}
+	return &memRepos{votes: map[string]map[string]int{}, likes: map[string]map[string]bool{}, removed: map[string]bool{}, files: map[string][]byte{}}
 }
 
 func (m *memRepos) List(ctx context.Context) ([]domain.Session, error) {
@@ -168,6 +169,28 @@ func (a materialAdapter) Create(ctx context.Context, x *domain.Material) error {
 	defer a.mu.Unlock()
 	a.materials = append(a.materials, *x)
 	return nil
+}
+func (a materialAdapter) CreateWithFile(ctx context.Context, x *domain.Material, data []byte) error {
+	if err := a.Create(ctx, x); err != nil {
+		return err
+	}
+	a.files[x.ID] = data
+	return nil
+}
+func (a materialAdapter) File(ctx context.Context, id string) (*domain.MaterialFile, error) {
+	for _, m := range a.materials {
+		if d, ok := a.files[id]; ok && m.ID == id {
+			return &domain.MaterialFile{Material: m, Data: d, CreatedAt: fixedNow()}, nil
+		}
+	}
+	return nil, domain.ErrNotFound
+}
+func (a materialAdapter) StoredBytes(ctx context.Context) (int64, error) {
+	var n int64
+	for _, d := range a.files {
+		n += int64(len(d))
+	}
+	return n, nil
 }
 
 // VoteRepository

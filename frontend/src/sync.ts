@@ -61,7 +61,7 @@ function diffAndPush(prev: ClientDoc | null, next: ClientDoc) {
   }
   for (const e of newOf(prev?.entries, next.entries)) enqueue(() => api.createEntry(e));
   for (const r of newOf(prev?.replies, next.replies)) enqueue(() => api.createReply(r));
-  for (const m of newOf(prev?.materials, next.materials)) enqueue(() => api.createMaterial(m));
+  // Files are uploaded from the session's Records page, with a board sign-in (spec 009).
   for (const [sid, opt] of Object.entries(next.votes ?? {})) {
     if (prev?.votes?.[sid] !== opt) enqueue(() => api.vote(sid, opt));
   }

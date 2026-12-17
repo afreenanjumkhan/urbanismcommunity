@@ -1971,3 +1971,65 @@ footer {
   .book-tools .book-close .icon { stroke-width:2.4; }
 }
 @media (max-width:700px){ .field-book .walk-caption { flex-wrap:nowrap; align-items:center; } .field-book .walk-caption .open-book-title { flex:1 1 auto; min-width:0; } .field-book .book-tools { flex:none; margin-left:auto; } }
+
+/* Records & materials (spec 009): files, voices and notes as part of the session page. */
+.record-section { margin-top:2.6rem; padding-top:1.6rem; border-top:1px solid var(--ink); }
+#session-record .record-section:first-child { margin-top:1.8rem; }
+.record-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:.8rem 1.5rem; margin-bottom:1.3rem; }
+.record-head h2 { font:700 clamp(1.5rem,2.6vw,2.2rem)/1.15 var(--display); letter-spacing:-.03em; margin:0; }
+.record-upload { display:grid; gap:.3rem; justify-items:end; }
+.record-upload small { color:var(--muted); font-size:.85rem; }
+.record-section .ui-icon { flex:none; width:1.15em; height:1.15em; }
+.record-section .primary,.record-section .outline,.record-section .under { gap:.5rem; }
+.file-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr)); gap:1.3rem; }
+.file-card { display:flex; flex-direction:column; min-width:0; background:#fffdf6; border:1px solid var(--rule); box-shadow:3px 4px 0 #ddd0b9; }
+.file-cover { display:grid; place-content:center; justify-items:center; gap:.5rem; aspect-ratio:3/2; overflow:hidden; background:#eee1c9; color:#6b4b36; border-bottom:1px solid var(--rule); }
+.file-cover:has(img) { display:block; }
+.file-cover img { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 12%; }
+.file-cover-icon { width:44px; height:44px; fill:none; stroke:currentColor; stroke-width:1.3; stroke-linejoin:round; }
+.file-cover b { font-size:.85rem; letter-spacing:.08em; }
+.file-card-body { display:flex; flex-direction:column; gap:.35rem; flex:1; padding:1rem 1.1rem .7rem; }
+.file-card h3 { margin:0; font:700 1.15rem/1.3 var(--body); overflow-wrap:anywhere; }
+.file-card p { margin:0; font-size:.95rem; line-height:1.45; overflow-wrap:anywhere; }
+.file-card small { color:var(--muted); }
+.file-card-actions { display:flex; flex-wrap:wrap; gap:0 1.1rem; margin-top:auto; padding-top:.3rem; }
+.file-card-actions .under { font-size:.95rem; background:transparent; border:0; padding-inline:0; color:#892f37; cursor:pointer; }
+.record-empty { color:var(--muted); margin:.4rem 0 1rem; }
+.record-done { display:inline-block; margin:0 0 1rem; padding:.5rem .9rem; background:#e3eee2; border-left:4px solid #267150; }
+.record-filter { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1.1rem; }
+.record-filter button { min-height:44px; padding:.35rem .95rem; border:1px solid var(--rule); border-radius:999px; background:transparent; color:var(--ink); font:600 .92rem var(--body); cursor:pointer; }
+.record-filter button[aria-pressed=true] { background:var(--ink); border-color:var(--ink); color:#fff; }
+.record-voices { columns:2 22rem; column-gap:1.3rem; }
+.record-voices+.outline { margin-top:1rem; }
+.record-voice { break-inside:avoid; margin:0 0 1.1rem; padding:1rem 1.15rem; background:#fffdf6; border:1px solid var(--rule); border-left:4px solid var(--red); }
+.record-voice header strong { min-width:0; overflow-wrap:anywhere; }
+.record-voice header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.1rem 1rem; }
+.record-voice header span { color:var(--muted); font-size:.86rem; }
+.record-voice p { margin:.45rem 0 0; line-height:1.5; overflow-wrap:anywhere; white-space:pre-line; }
+.record-voice audio { width:100%; margin-top:.7rem; }
+.record-voice blockquote { margin:.8rem 0 0; padding:.1rem 0 .1rem .9rem; border-left:2px solid var(--rule); font-size:.95rem; }
+.record-notes>p { max-width:54rem; margin:0 0 .9rem; }
+#session-record+.history-folder-link { margin-top:4.6rem; }
+@media (max-width:560px){ .record-upload { justify-items:start; } }
+.upload-dialog { width:min(94vw,44rem); }
+.desk-dialog .upload-zone { position:relative; display:grid; justify-items:center; gap:.3rem; padding:1.5rem 1rem; text-align:center; border:2px dashed #a89c85; border-radius:6px; background:#fbf5e8; cursor:pointer; }
+.desk-dialog .upload-zone.over,.desk-dialog .upload-zone:hover { border-color:var(--red); background:#f7ebdc; }
+.desk-dialog .upload-zone:focus-within { outline:3px solid #1d5fa8; outline-offset:2px; }
+.desk-dialog .upload-zone input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.upload-icon { width:32px; height:32px; color:var(--red); fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.upload-zone small { color:var(--muted); font-weight:400; }
+.upload-list { list-style:none; margin:1rem 0; padding:0; display:grid; gap:.7rem; }
+.upload-list li { display:grid; grid-template-columns:76px minmax(0,1fr) 44px; gap:.8rem; align-items:center; padding:.6rem; border:1px solid var(--rule); background:#fffdf6; }
+.upload-list li.failed { border-color:var(--red); }
+.upload-list .file-cover { width:76px; aspect-ratio:1; border:0; gap:.1rem; }
+.upload-list .file-cover-icon { width:26px; height:26px; }
+.upload-info { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.4rem .7rem; align-items:center; }
+.desk-dialog .upload-info input { grid-column:1/-1; width:100%; margin:0; }
+.desk-dialog .upload-info select { width:100%; min-height:44px; margin:0; padding:.3rem .5rem; border:1px solid #807865; border-radius:3px; background:#fffef9; color:var(--ink); font:inherit; }
+.upload-state { font-size:.86rem; color:var(--muted); white-space:nowrap; }
+.failed .upload-state { color:var(--red); font-weight:700; }
+.desk-dialog form .upload-drop { width:44px; height:44px; margin:0; padding:0; border:0; background:transparent; font-size:1.5rem; color:var(--muted); cursor:pointer; }
+.upload-status { padding:.6rem .8rem; border-left:4px solid var(--red); background:#f8e7e4; }
+.upload-status:empty { display:none; }
+.picture-dialog { width:fit-content; max-width:min(96vw,72rem); }
+.picture-dialog img { display:block; max-width:100%; max-height:74vh; margin:auto; }

@@ -76,7 +76,8 @@ Spec 007 (FR-051 to FR-056). This applies to every endpoint under `/api`.
 | `POST /sessions` | Create a session (board) | same |
 | `GET /sessions/{sessionId}` | One session | — |
 | `GET, POST /sessions/{sessionId}/entries` | Voices in a session | `GET /entries?session=`, `POST /entries` |
-| `GET, POST /sessions/{sessionId}/materials` | Session materials | `GET, POST /materials` |
+| `GET, POST /sessions/{sessionId}/materials` | Session materials. POST (board) is `multipart/form-data`: a `material` JSON part, then a `file` part | `GET, POST /materials` (POST: board only, details without a file) |
+| `GET /materials/{materialId}/file` `?download=1` | The uploaded file | — |
 | `GET /sessions/{sessionId}/votes` | Poll tally | `GET /sessions/{id}/tally` |
 | `PUT /sessions/{sessionId}/votes/me` | Cast or change the caller's vote | `PUT /sessions/{id}/vote` |
 | `GET, POST /entries/{entryId}/replies` | Replies to a voice | `GET, POST /replies` |

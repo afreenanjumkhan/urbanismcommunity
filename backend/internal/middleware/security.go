@@ -18,8 +18,8 @@ func SecurityHeaders(production bool) func(http.Handler) http.Handler {
 			h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 			h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 			h.Set("Cross-Origin-Opener-Policy", "same-origin")
-			// Recordings are played by the website, which is a different site from the API.
-			if strings.Contains(r.URL.Path, "/recordings/") {
+			// Recordings and session files are shown by the website, a different site from the API.
+			if strings.Contains(r.URL.Path, "/recordings/") || (strings.Contains(r.URL.Path, "/materials/") && strings.HasSuffix(r.URL.Path, "/file")) {
 				h.Set("Cross-Origin-Resource-Policy", "cross-origin")
 			} else {
 				h.Set("Cross-Origin-Resource-Policy", "same-site")

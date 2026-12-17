@@ -28,7 +28,7 @@ async function seed(request: APIRequestContext, auth: Record<string, string>) {
   const secret = `hateful words ${stamp}`;
   const entry = await (await request.post(`${V2}/sessions/${session.id}/entries`, { headers: visitor, data: { type: "voice", name: "Troll", hood: "Somewhere", text: secret, tags: ["x"], mediaId: rec.id, duration: 4 } })).json();
   const reply = await (await request.post(`${V2}/entries/${entry.id}/replies`, { headers: visitor, data: { name: "Neighbor", text: `reply ${stamp}` } })).json();
-  const material = await (await request.post(`${V2}/sessions/${session.id}/materials`, { headers: visitor, data: { title: `Flyer ${stamp}`, category: "other", fileName: "flyer.pdf", mimeType: "application/pdf", mediaId: "local-1", size: 10 } })).json();
+  const material = await (await request.post(`${V2}/sessions/${session.id}/materials`, { headers: auth, multipart: { material: JSON.stringify({ title: `Flyer ${stamp}`, category: "other", fileName: "flyer.pdf" }), file: { name: "flyer.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") } } })).json();
   return { session, entry, reply, material, rec, secret, stamp, visitor };
 }
 

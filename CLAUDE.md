@@ -55,6 +55,7 @@ Core v2 routes:
 - `GET /snapshot`
 - `GET /sessions?code=`
 - `GET|POST /sessions/{sessionId}/entries`
+- `GET|POST /sessions/{sessionId}/materials` (POST: board, multipart) and `GET /materials/{materialId}/file` (spec 009)
 - `GET|POST /entries/{entryId}/replies`
 - `PUT|DELETE /entries/{entryId}/likes/me`
 - `PUT /sessions/{sessionId}/votes/me`

@@ -1504,7 +1504,7 @@
     await load();loadLog();
   }
   // Latest security events (spec 007 T057). Addresses are never stored, only daily network tokens.
-  const eventLabels={moderate:'Moderation',login:'Signed in',login_failed:'Failed sign-in',logout:'Signed out',activate:'Account activation',invite:'Invitation',revoke:'Access revoked',rate_limited:'Rate limit',access_request:'Access request',approve:'Request accepted',decline:'Request declined',role_change:'Role change',csp_violation:'Browser policy report',origin_denied:'Foreign site blocked'};
+  const eventLabels={moderate:'Moderation',material_upload:'File upload',login:'Signed in',login_failed:'Failed sign-in',logout:'Signed out',activate:'Account activation',invite:'Invitation',revoke:'Access revoked',rate_limited:'Rate limit',access_request:'Access request',approve:'Request accepted',decline:'Request declined',role_change:'Role change',csp_violation:'Browser policy report',origin_denied:'Foreign site blocked'};
   async function renderLog(c){
     const events=await window.boroughAPI.securityEvents(100);
     c.append(el('p','The latest 100 security events, newest first. Network codes change daily and cannot be turned back into an address.'));
@@ -1525,7 +1525,7 @@
   // Session creation (spec 002): where, what and when, with neighborhood geo tags and a pin map
   // instead of typed coordinates. Built with DOM calls; tiles come from the OpenStreetMap server the
   // CSP already allows.
-  const iconPaths={pin:'M12 21s-6.5-6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',search:'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',title:'M5 6h14M12 6v13M9 19h6',calendar:'M4 6.5h16V20H4zM4 10.5h16M8 3.5v5M16 3.5v5',venue:'M3.5 20V9.5L12 4l8.5 5.5V20M9.5 20v-5.5h5V20M2 20h20',purpose:'M4 5h16v11H10l-6 4.5z',folder:'M3 6.5h6.5l2 2.5H21v10.5H3z',tag:'M3.5 12.5V3.5h9l8.5 8.5-9 9zM8 8h.01',plus:'M12 5v14M5 12h14',minus:'M5 12h14',info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01',target:'M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22M12 13.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z',home:'M3.5 11.5 12 4l8.5 7.5M6 9.8V20h12V9.8'};
+  const iconPaths={pin:'M12 21s-6.5-6-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',search:'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',title:'M5 6h14M12 6v13M9 19h6',calendar:'M4 6.5h16V20H4zM4 10.5h16M8 3.5v5M16 3.5v5',venue:'M3.5 20V9.5L12 4l8.5 5.5V20M9.5 20v-5.5h5V20M2 20h20',purpose:'M4 5h16v11H10l-6 4.5z',folder:'M3 6.5h6.5l2 2.5H21v10.5H3z',tag:'M3.5 12.5V3.5h9l8.5 8.5-9 9zM8 8h.01',plus:'M12 5v14M5 12h14',minus:'M5 12h14',info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01',target:'M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22M12 13.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z',home:'M3.5 11.5 12 4l8.5 7.5M6 9.8V20h12V9.8',upload:'M12 16V4M7 9l5-5 5 5M4 20h16',download:'M12 4v12M7 11l5 5 5-5M4 20h16',file:'M6 3h8l5 5v13H6zM14 3v5h5'};
   function uiIcon(name,cls='ui-icon'){
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
     svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class',cls);
@@ -1881,14 +1881,15 @@
       }catch(error){out.textContent=error.message;}finally{submit.disabled=false;}
     };
   }
-  function committeeDialog(create,activate=false){
+  // next runs after a successful sign-in; without it the dialog returns to the Sessions page.
+  function committeeDialog(create,activate=false,next=null){
     if(create)return createSessionDialog();
     const dlg=document.createElement('dialog');dlg.className='desk-dialog';dlg.setAttribute('aria-labelledby','desk-heading');
     const input=(name,label,type='text',max=120)=>'<label>'+label+'<input name="'+name+'" type="'+type+'" required maxlength="'+max+'" '+(type==='email'?'autocomplete="username"':type==='password'?'autocomplete="current-password"':'')+'></label>';
     dlg.innerHTML='<button class="dialog-close" aria-label="Close committee desk">×</button><div class="kicker">B// COMMITTEE DESK</div><h2 id="desk-heading">'+(activate?'Activate committee account':'Committee sign-in')+'</h2>'+
       '<p>Use your activated committee account. A board invitation is required for access.</p>'+(connected()?'<form>'+input('email','Committee email','email')+(activate?input('token','Private invitation or owner setup code','password',160):'')+input('password',activate?'Choose a password (at least 12 characters)':'Password','password',128)+'<button class="primary">'+(activate?'Activate account':'Sign in')+'</button></form>'+(activate?'':'<div class="desk-alt"><p class="desk-alt-title">New to the committee desk?</p><button class="desk-alt-link activation-link" type="button"><strong>Activate an invited account</strong><span>You have a code from the super admin</span><b aria-hidden="true">→</b></button><button class="desk-alt-link request-link" type="button"><strong>Request committee access</strong><span>Ask the super admin to add you to the board</span><b aria-hidden="true">→</b></button></div>'):'<p class="offline-message">This local preview has no committee account service connected. Sign-in and session creation require the committee API.</p>')+'<output role="status"></output>';
     document.body.append(dlg);dlg.querySelector('.dialog-close').onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();dlg.showModal();
-    dlg.querySelector('.activation-link')?.addEventListener('click',()=>{dlg.close();committeeDialog(false,true)});
+    dlg.querySelector('.activation-link')?.addEventListener('click',()=>{dlg.close();committeeDialog(false,true,next)});
     dlg.querySelector('.request-link')?.addEventListener('click',()=>{dlg.close();requestAccessDialog()});
     const form=dlg.querySelector('form');
     if(activate && form){form.elements.password.minLength=12;form.elements.password.autocomplete='new-password';form.elements.token.autocomplete='off';}
@@ -1900,8 +1901,8 @@
         {
           if(activate)await window.boroughAPI.activate(data);
           boardMember=await window.boroughAPI.login({email:data.email,password:data.password});
-          if(!canCreate())throw new Error('An active committee membership is required to create sessions.');
-          dlg.close();fillCollection();document.getElementById('new-session')?.focus();
+          if(!canCreate())throw new Error('An active committee membership is required.');
+          dlg.close();fillCollection();if(next)next();else document.getElementById('new-session')?.focus();
         }
       }catch(error){status.textContent=error.message;}finally{submit.disabled=false;}
     };
@@ -1911,6 +1912,196 @@
     if(!Number.isFinite(s?.mapLatitude)||!Number.isFinite(s?.mapLongitude))return null;
     const lat=s.mapLatitude,lon=s.mapLongitude,dx=.01/Math.cos(lat*Math.PI/180);
     return {west:lon-dx,east:lon+dx,south:lat-.01,north:lat+.01};
+  }
+  // Records & materials (spec 009): a page of this site, not a framed copy of another one.
+  // Everything people typed is set as text. Files are kept on the server; board members upload.
+  let archive=null,recordFilter='all',recordLimit=12;
+  const materialKinds=[['panel','Panel or poster'],['slides','Presentation'],['handout','Handout'],['report','Report or document'],['other','Photo or other']];
+  const uploadTypes=['pdf','jpg','jpeg','png','webp','ppt','pptx','doc','docx','xls','xlsx','txt','csv','zip'];
+  const maxUpload=25*1024*1024,maxFiles=10;
+  const extOf=name=>(/\.([a-z0-9]+)$/i.exec(name||'')?.[1]||'').toLowerCase();
+  const isPicture=name=>['jpg','jpeg','png','webp'].includes(extOf(name));
+  const fileSize=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+  const committeeOriginals=code=>code!==sessionCode?[]:[
+    ['Event poster','Poster · Image','event-poster.svg','event-poster.svg'],
+    ['Neighborhood atlas','Research wall · PDF · 23.8 MB','neighborhood-atlas.pdf','neighborhood-map.webp'],
+    ['Public-space atlas','Research wall · PDF · 16.6 MB','public-space-atlas.pdf','public-space-map.webp']];
+  function fileCard(cover,kind,title,text,credit,actions){
+    const card=el('article',null,'file-card'),body=el('div',null,'file-card-body'),row=el('div',null,'file-card-actions');
+    body.append(el('span',kind,'tag'),el('h3',title));
+    if(text)body.append(el('p',text));
+    if(credit)body.append(el('small',credit));
+    row.append(...actions);body.append(row);card.append(cover,body);return card;
+  }
+  function fileCover(src,name){
+    const cover=el('div',null,'file-cover');
+    const plain=()=>cover.replaceChildren(uiIcon('file','file-cover-icon'),el('b',extOf(name).toUpperCase()||'FILE'));
+    if(!src){plain();return cover;}
+    const img=el('img');img.loading='lazy';img.alt='';img.onerror=plain;img.src=src;cover.append(img);return cover;
+  }
+  function fileLink(text,label,href,tab){const a=el('a',text,'under');a.href=href;if(tab){a.target='_blank';a.rel='noopener';}a.setAttribute('aria-label',label);return a;}
+  function showPicture(m){
+    const dlg=deskDialog(m.title);dlg.classList.add('picture-dialog');
+    const img=el('img');img.alt=m.description||m.title;img.src=window.boroughAPI.fileURL(m.id);
+    dlg.append(img);if(m.description)dlg.append(el('p',m.description));
+    if(m.creditedTo)dlg.append(el('small','Prepared by '+m.creditedTo));
+  }
+  function materialCard(m){
+    const url=window.boroughAPI.fileURL(m.id),picture=isPicture(m.fileName),actions=[];
+    if(picture){const view=el('button',null,'under');view.type='button';view.append(uiIcon('search'),'View');view.setAttribute('aria-label','View '+m.title);view.onclick=()=>showPicture(m);actions.push(view);}
+    actions.push(fileLink('Download','Download '+m.title,url+'?download=1',false));
+    const kind=[materialKinds.find(([k])=>k===m.category)?.[1]||'File',extOf(m.fileName).toUpperCase(),fileSize(m.size)].join(' · ');
+    // Very large pictures open on request instead of loading in the list.
+    return fileCard(fileCover(picture&&m.size<=6291456?url:'',m.fileName),kind,m.title,m.description,m.creditedTo?'Prepared by '+m.creditedTo:'',actions);
+  }
+  function recordVoice(entry,replies){
+    const art=el('article',null,'record-voice'),head=el('header'),day=new Date(entry.created);
+    head.append(el('strong',entry.name||'Anonymous neighbor'),el('span',[{voice:'Voice note',photo:'Photo'}[entry.type]||'Comment',isNaN(day)?'':day.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})].filter(Boolean).join(' · ')));
+    art.append(head,el('p',entry.text));
+    const sound=window.boroughAPI?.recordingURL(entry.mediaId);
+    if(sound){const a=el('audio');a.controls=true;a.preload='none';a.src=sound;a.setAttribute('aria-label','Voice note by '+(entry.name||'a neighbor'));art.append(a);}
+    for(const r of replies){const q=el('blockquote');q.append(el('strong',r.name),el('p',r.text));art.append(q);}
+    return art;
+  }
+  function downloadNotes(s,entries){
+    const lines=['# '+s.title,'',[sessionDay(s.date).long,s.place].filter(Boolean).join(' · '),'',s.desc||''];
+    if(s.notes?.length)lines.push('','## Session notes','',s.notes.join('\n\n'));
+    lines.push('','## Voices and observations');
+    for(const e of entries){
+      lines.push('','### '+(e.name||'Anonymous neighbor')+' · '+String(e.created).slice(0,10),'',e.text);
+      for(const r of archive.replies.filter(r=>r.entryId===e.id))lines.push('','> **'+r.name+':** '+String(r.text).replace(/\n/g,'\n> '));
+    }
+    const files=[...committeeOriginals(s.code).map(([t,,f])=>[t,new URL(media+f,document.baseURI).href]),...archive.materials.filter(m=>m.sessionId===s.id).map(m=>[m.title,window.boroughAPI.fileURL(m.id)])];
+    if(files.length)lines.push('','## Materials','',...files.map(([t,u])=>'- ['+t+']('+u+')'));
+    const a=el('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/markdown;charset=utf-8'}));
+    a.download='session-'+s.code+'-record.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  }
+  const recordShell=()=>'<div id="session-record"></div>';
+  function fillRecord(){
+    const host=main.querySelector('#session-record');if(!host)return;
+    const code=route().split('/')[2],s=registry.get(code);
+    const newest=(a,b)=>String(b.created).localeCompare(String(a.created));
+    const data=archive||{materials:[],entries:[],replies:[]};
+    const files=s?data.materials.filter(m=>m.sessionId===s.id).sort(newest):[];
+    const entries=s?data.entries.filter(e=>e.sessionId===s.id).sort(newest):[];
+    const ids=new Set(entries.map(e=>e.id)),replies=data.replies.filter(r=>ids.has(r.entryId));
+    // Refreshes arrive every half minute: redraw only when something changed, never over playback.
+    const key=JSON.stringify([code,Boolean(archive),recordFilter,recordLimit,files,entries,replies]);
+    if(host.dataset.key===key||[...host.querySelectorAll('audio')].some(a=>!a.paused))return;
+    host.dataset.key=key;
+    const section=(title,id,cls='')=>{const box=el('section',null,'record-section '+cls),head=el('div',null,'record-head'),h=el('h2',title);h.id=id;box.setAttribute('aria-labelledby',id);head.append(h);box.append(head);return [box,head];};
+
+    const [shelf,shelfHead]=section('Session materials','record-files');
+    if(connected()&&s){
+      const box=el('div',null,'record-upload'),b=el('button',null,'primary');b.type='button';b.id='upload-materials';
+      b.append(uiIcon('upload'),'Upload materials');b.onclick=()=>requireBoard(()=>uploadDialog(s));
+      box.append(b,el('small','For committee members'));shelfHead.append(box);
+    }
+    const grid=el('div',null,'file-grid');
+    for(const [name,kind,file,preview] of committeeOriginals(code))grid.append(fileCard(fileCover(media+preview,file),kind,name,'','',[fileLink('Open','Open '+name,media+file,true)]));
+    for(const m of files)grid.append(materialCard(m));
+    shelf.append(grid);
+    if(!grid.children.length)shelf.append(el('p',connected()&&!archive?'Loading the record…':'Nothing has been filed yet. Panels, slides, photographs and handouts from this session will appear here.','record-empty'));
+
+    const [talk,talkHead]=section('Voices & observations','record-voices-title');
+    const join=el('a','Join the conversation','outline');join.href='#/sessions/'+encodeURIComponent(code)+'/assembly';talkHead.append(join);
+    const kinds=[['all','All'],['text','Comments'],['photo','Photos'],['voice','Voice notes']].map(([k,l])=>[k,l,entries.filter(e=>k==='all'||e.type===k).length]).filter(([k,,n])=>k==='all'||n||k===recordFilter);
+    if(kinds.length>2){
+      const bar=el('div',null,'record-filter');bar.setAttribute('role','group');bar.setAttribute('aria-label','Show');
+      for(const [k,l,n] of kinds){
+        const b=el('button',l+' '+n);b.type='button';b.setAttribute('aria-pressed',String(k===recordFilter));
+        b.onclick=()=>{recordFilter=k;recordLimit=12;fillRecord();main.querySelector('.record-filter [aria-pressed=true]')?.focus();};bar.append(b);
+      }
+      talk.append(bar);
+    }
+    const shown=entries.filter(e=>recordFilter==='all'||e.type===recordFilter),list=el('div',null,'record-voices');
+    for(const e of shown.slice(0,recordLimit))list.append(recordVoice(e,replies.filter(r=>r.entryId===e.id)));
+    talk.append(list);
+    if(!shown.length)talk.append(el('p',connected()&&!archive?'Loading the voices…':'No voices here yet. Join the conversation to add the first one.','record-empty'));
+    if(shown.length>recordLimit){const more=el('button','Show more voices','outline');more.type='button';more.onclick=()=>{recordLimit+=24;fillRecord();};talk.append(more);}
+    host.replaceChildren(shelf,talk);
+
+    if(s&&archive){
+      const [notes]=section(s.notes?.length?'Session notes':'Keep a copy','record-notes-title','record-notes');
+      for(const n of s.notes||[])notes.append(el('p',n));
+      const b=el('button',null,'outline');b.type='button';b.textContent='Download this record';b.onclick=()=>downloadNotes(s,entries);
+      notes.append(el('p','Notes, voices and links to every file, in one text document.'),b);host.append(notes);
+    }
+  }
+  async function requireBoard(next){
+    try{boardMember=await window.boroughAPI.me();}catch{boardMember=null;}
+    if(canCreate())next();else committeeDialog(false,false,next);
+  }
+  function uploadDialog(s){
+    const dlg=deskDialog('Upload materials');dlg.classList.add('upload-dialog');
+    dlg.append(el('p','Add photographs, panels, slides or documents to '+s.title+'. Everyone who visits the record can open them.'));
+    const form=el('form'),zone=el('label',null,'upload-zone'),pick=el('input');
+    pick.type='file';pick.multiple=true;pick.accept=uploadTypes.map(x=>'.'+x).join(',');
+    zone.append(uiIcon('upload','upload-icon'),el('strong','Choose files or drop them here'),el('small','JPG, PNG, WebP, PDF, Office, TXT, CSV or ZIP · up to 25 MB each · '+maxFiles+' files at a time'),pick);
+    const list=el('ul',null,'upload-list'),status=el('p',null,'upload-status');status.setAttribute('role','alert');
+    const credit=el('input');credit.required=true;credit.maxLength=80;credit.value='AIA Urbanism Committee';
+    const about=el('textarea');about.maxLength=1000;about.rows=2;
+    const submit=el('button','Upload','primary');submit.disabled=true;
+    form.append(zone,list,field('Prepared by','tag',credit),field('What is this, or how was it shared? (optional)','purpose',about),status,submit);dlg.append(form);
+    let files=[],busy=false,added=0;
+    const count=()=>{submit.disabled=busy||!files.length;submit.textContent=busy?'Uploading…':files.length>1?'Upload '+files.length+' files':files.length?'Upload 1 file':'Upload';};
+    function add(chosen){
+      const problems=[];
+      for(const f of chosen){
+        const ext=extOf(f.name);
+        if(['heic','heif'].includes(ext))problems.push(f.name+': iPhone HEIC photos are not supported. Save it as JPG first.');
+        else if(!uploadTypes.includes(ext))problems.push(f.name+': this type of file is not accepted.');
+        else if(!f.size)problems.push(f.name+': this file is empty.');
+        else if(f.size>maxUpload)problems.push(f.name+': larger than 25 MB.');
+        else if(files.some(x=>x.file.name===f.name&&x.file.size===f.size))continue;
+        else if(files.length>=maxFiles){problems.push('Upload up to '+maxFiles+' files at a time.');break;}
+        else addRow(f);
+      }
+      status.textContent=problems.join(' ');count();
+    }
+    function addRow(file){
+      const item={id:crypto.randomUUID(),file},li=el('li'),pic=isPicture(file.name)?URL.createObjectURL(file):'',ext=extOf(file.name);
+      const info=el('div',null,'upload-info'),title=el('input'),kind=el('select'),state=el('span',fileSize(file.size),'upload-state'),drop=el('button','×','upload-drop');
+      title.value=file.name.replace(/\.[^.]+$/,'').replaceAll('_',' ').slice(0,120);title.maxLength=120;title.required=true;title.setAttribute('aria-label','Title of '+file.name);
+      for(const [v,l] of materialKinds){const o=el('option',l);o.value=v;kind.append(o);}
+      kind.value=['ppt','pptx'].includes(ext)?'slides':['doc','docx','xls','xlsx','csv','txt'].includes(ext)?'report':ext==='pdf'?'panel':'other';kind.setAttribute('aria-label','Kind of '+file.name);
+      const remove=()=>{if(pic)URL.revokeObjectURL(pic);li.remove();files=files.filter(x=>x!==item);count();};
+      drop.type='button';drop.setAttribute('aria-label','Remove '+file.name);drop.onclick=()=>{remove();pick.focus();};
+      info.append(title,kind,state);li.append(fileCover(pic,file.name),info,drop);list.append(li);
+      Object.assign(item,{title,kind,state,li,remove});files.push(item);
+    }
+    pick.onchange=()=>{add([...pick.files]);pick.value='';};
+    for(const t of ['dragover','dragenter'])zone.addEventListener(t,e=>{e.preventDefault();zone.classList.add('over');});
+    zone.addEventListener('dragleave',()=>zone.classList.remove('over'));
+    zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('over');if(!busy)add([...e.dataTransfer.files]);});
+    // Closing mid-upload would hide whether the files arrived.
+    dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+    form.onsubmit=async e=>{
+      e.preventDefault();if(busy||!files.length)return;
+      busy=true;count();status.textContent='';
+      const controls=[...dlg.querySelectorAll('input,select,textarea,.upload-drop,.dialog-close')];controls.forEach(x=>{x.disabled=true;});
+      let signIn=false;const problems=[];
+      for(const item of [...files]){
+        item.state.textContent='Uploading…';item.li.classList.remove('failed');
+        try{
+          const saved=await window.boroughAPI.uploadMaterial(s.id,{id:item.id,title:item.title.value.trim(),category:item.kind.value,description:about.value.trim(),creditedTo:credit.value.trim(),fileName:item.file.name},item.file);
+          if(archive&&!archive.materials.some(m=>m.id===saved.id))archive.materials.push(saved);
+          added++;item.remove();fillRecord();
+        }catch(error){
+          item.state.textContent='Not uploaded';item.li.classList.add('failed');
+          if(error.status===401){signIn=true;break;}
+          problems.push(item.file.name+': '+error.message);
+        }
+      }
+      busy=false;controls.forEach(x=>{x.disabled=false;});count();
+      if(!files.length){
+        dlg.close();main.querySelector('#upload-materials')?.focus();
+        const note=el('p',added===1?'1 file added to the record.':added+' files added to the record.','record-done');note.setAttribute('role','status');
+        main.querySelector('.file-grid')?.before(note);setTimeout(()=>note.remove(),8000);return;
+      }
+      status.textContent=signIn?'Your sign-in has ended. Sign in again, then press Upload. Your files are still here.':problems.join(' ');
+      if(signIn){boardMember=null;committeeDialog(false,false,()=>submit.focus());}
+    };
   }
   function showOtherSession(s,section,detail){
     const root='#/sessions/'+encodeURIComponent(s.code);
@@ -1923,12 +2114,13 @@
       const article=writing.find(a=>a.id===detail)||writing[0];
       inside='<nav class="guide-picker" aria-label="Session journal pages">'+writing.map(a=>'<a href="'+mapHref('journal',a.id)+'">'+escape(a.title)+'</a>').join('')+'</nav><article class="pad-surface"><h2>'+escape(article.title)+'</h2><p>'+escape(article.author)+'</p>'+article.body.map(para=>'<p>'+escape(para)+'</p>').join('')+'</article>';
     }
-    if(section==='records')inside=mappedRecordList();
+    if(section==='records')inside=recordShell()+mappedRecordList();
     if(section==='fieldnotes')inside=detail.startsWith('pin-')?pinPage(detail.slice(4)):'<form id="field-note" class="pad-surface"><label for="place">Place or nearest intersection</label><input name="place" id="place" maxlength="85" required>'+locationFields()+'<label for="note">Your observation</label><textarea id="note" name="note" required maxlength="1200"></textarea><p>'+mapNotice()+'</p><button class="primary" value="pin">Add to session map</button><output role="status"></output></form>';
     const h=section?tabs.find(([k])=>k===section)[1]:escape(s.title);
     main.innerHTML='<div class="wrap dossier"><nav class="trail" aria-label="Breadcrumb"><a href="#/home">Home</a> / <a href="#/sessions">Sessions</a> / <a href="'+root+'">'+escape(s.neighborhood)+'</a></nav>'+
       '<div class="dossier-bar"><div><span>'+escape(s.neighborhood)+'</span><strong>'+escape(s.title)+'</strong></div><a href="'+root+'" '+(section===''?'aria-current="page"':'')+'>About the session</a></div>'+folderNavigation(root,tabs,section)+'<div class="dossier-sheet"><h1 class="page-title">'+h+'</h1>'+
       (section?inside:'<p class="lede">'+escape(s.desc)+'</p><dl class="factlist"><div><dt>Neighborhood</dt><dd>'+escape(s.neighborhood)+'</dd></div><div><dt>When</dt><dd>'+escape(sessionDay(s.date).long||s.date)+'</dd></div><div><dt>Where</dt><dd>'+escape(s.place)+'</dd></div></dl>')+'</div></div>';
+    if(section==='records')fillRecord();
     if(section==='map')bindMap(detail);
     if(section==='fieldnotes' && !detail.startsWith('pin-'))bindForm(detail);
   }
@@ -1954,7 +2146,7 @@
         else if(added && mapCode===sessionCode && /\/(map|records)(\/|$)/.test(route()))render();
         return;
       }
-      const state=await window.boroughAPI.read();
+      const state=archive=await window.boroughAPI.read();
       const beforeCount=registry.size;
       if(!archiveReady)articles=await window.boroughAPI.journal().catch(()=>[]);
       let pinsChanged=false;
@@ -1968,6 +2160,7 @@
       }
       const initial=!archiveReady;archiveReady=true;
       feedState=registry.has(sessionCode)?'live':'retry';
+      fillRecord();
       if(onWall())updateFeed();
       else if(onWall()) updateWall();
       else if(route()==='/sessions' && (initial || beforeCount!==registry.size))fillCollection();
@@ -2323,8 +2516,7 @@
     geo=boundsFor(registry.get(mapCode))||midwoodBounds;
     const inFolder=root==='sessions' && code===sessionCode && sections.some(([key])=>key===section);
     const readingHistory=inFolder && section==='records' && detail==='history';
-    const nativePath=!readingHistory && (inFolder || registry.has(code)) && ['records','assembly'].includes(section)
-      ? '/'+(section==='assembly'?'session':'records')+'/'+code : '';
+    const nativePath=(inFolder || registry.has(code)) && section==='assembly' ? '/session/'+code : '';
     displayWorkspace(nativePath);
     main.classList.toggle('has-workspace',Boolean(nativePath));
     let title;
@@ -2332,7 +2524,7 @@
       const pages={
         '':overview, journal:()=>guide(detail), atlas:()=>atlas(detail),
         map:()=>mapPage(detail), fieldnotes:()=>detail==='notepad'?savedPad():detail.startsWith('pin-')?pinPage(detail.slice(4)):notebook(detail),
-        assembly:()=>recordIntro(true)+'<details class="assembly-album" '+(detail?'open':'')+'><summary>Browse site photographs</summary>'+photos(detail)+'</details>', records:()=>readingHistory?historyFolder():recordIntro(false)+historyFolderLink()+mappedRecordList()
+        assembly:()=>recordIntro(true)+'<details class="assembly-album" '+(detail?'open':'')+'><summary>Browse site photographs</summary>'+photos(detail)+'</details>', records:()=>readingHistory?historyFolder():recordIntro(false)+recordShell()+historyFolderLink()+mappedRecordList()
       };
       main.innerHTML=folder(section,pages[section]());
       if(section==='assembly'){
@@ -2346,6 +2538,7 @@
         };
       }
       title=(readingHistory?'Midwood streets & places':sections.find(([key])=>key===section)[1])+' · Room to gather';
+      if(section==='records') fillRecord();
       if(section==='map') bindMap(detail);
       if(section==='fieldnotes' && !detail.startsWith('pin-')) {
         if(detail==='notepad') fillSavedPad(); else bindForm(detail);

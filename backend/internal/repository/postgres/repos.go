@@ -258,9 +258,51 @@ func (r *materialRepo) Create(ctx context.Context, m *domain.Material) error {
 	if err := activeSession(ctx, r.pool, m.SessionID); err != nil {
 		return err
 	}
-	_, err := r.pool.Exec(ctx, `INSERT INTO materials(id,session_id,title,category,description,credited_to,file_name,mime_type,media_id,size,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+	_, err := r.pool.Exec(ctx, insertMaterial,
 		m.ID, m.SessionID, m.Title, string(m.Category), m.Description, m.CreditedTo, m.FileName, m.MimeType, m.MediaID, m.Size, m.Created)
 	return mapErr(err)
+}
+
+const insertMaterial = `INSERT INTO materials(id,session_id,title,category,description,credited_to,file_name,mime_type,media_id,size,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`
+
+func (r *materialRepo) CreateWithFile(ctx context.Context, m *domain.Material, data []byte) error {
+	if err := activeSession(ctx, r.pool, m.SessionID); err != nil {
+		return err
+	}
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, insertMaterial,
+		m.ID, m.SessionID, m.Title, string(m.Category), m.Description, m.CreditedTo, m.FileName, m.MimeType, m.MediaID, m.Size, m.Created); err != nil {
+		return mapErr(err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO material_files(material_id,size,data) VALUES($1,$2,$3)`, m.ID, len(data), data); err != nil {
+		return mapErr(err)
+	}
+	return tx.Commit(ctx)
+}
+
+// File leaves out removed materials and those of removed sessions, like every public read.
+func (r *materialRepo) File(ctx context.Context, id string) (*domain.MaterialFile, error) {
+	var f domain.MaterialFile
+	err := r.pool.QueryRow(ctx, `SELECT m.id,m.file_name,m.mime_type,f.size,f.data,f.created_at
+		FROM material_files f JOIN materials m ON m.id=f.material_id AND m.removed_at IS NULL
+		JOIN sessions s ON s.id=m.session_id AND s.removed_at IS NULL WHERE m.id=$1`, id).Scan(&f.ID, &f.FileName, &f.MimeType, &f.Size, &f.Data, &f.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &f, nil
+}
+
+func (r *materialRepo) StoredBytes(ctx context.Context) (int64, error) {
+	var n int64
+	err := r.pool.QueryRow(ctx, `SELECT COALESCE(sum(size),0)::bigint FROM material_files`).Scan(&n)
+	return n, err
 }
 
 // ---- votes ----
