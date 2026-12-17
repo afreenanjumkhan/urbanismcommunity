@@ -1921,19 +1921,6 @@
     for(const r of replies){const q=el('blockquote');q.append(el('strong',r.name),el('p',r.text));art.append(q);}
     return art;
   }
-  function downloadNotes(s,entries){
-    const lines=['# '+s.title,'',[sessionDay(s.date).long,s.place].filter(Boolean).join(' · '),'',s.desc||''];
-    if(s.notes?.length)lines.push('','## Session notes','',s.notes.join('\n\n'));
-    lines.push('','## Voices and observations');
-    for(const e of entries){
-      lines.push('','### '+(e.name||'Anonymous neighbor')+' · '+String(e.created).slice(0,10),'',e.text);
-      for(const r of archive.replies.filter(r=>r.entryId===e.id))lines.push('','> **'+r.name+':** '+String(r.text).replace(/\n/g,'\n> '));
-    }
-    const files=[...committeeOriginals(s.code).map(([t,,f])=>[t,new URL(media+f,document.baseURI).href]),...archive.materials.filter(m=>m.sessionId===s.id).map(m=>[m.title,window.boroughAPI.fileURL(m.id)])];
-    if(files.length)lines.push('','## Materials','',...files.map(([t,u])=>'- ['+t+']('+u+')'));
-    const a=el('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/markdown;charset=utf-8'}));
-    a.download='session-'+s.code+'-record.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
-  }
   const recordShell=()=>'<div id="session-record"></div>';
   function fillRecord(){
     const host=main.querySelector('#session-record');if(!host)return;
@@ -1980,11 +1967,10 @@
     if(shown.length>recordLimit){const more=el('button','Show more voices','outline');more.type='button';more.onclick=()=>{recordLimit+=24;fillRecord();};talk.append(more);}
     host.replaceChildren(shelf,talk);
 
-    if(s&&archive){
-      const [notes]=section(s.notes?.length?'Session notes':'Keep a copy','record-notes-title','record-notes');
-      for(const n of s.notes||[])notes.append(el('p',n));
-      const b=el('button',null,'outline');b.type='button';b.textContent='Download this record';b.onclick=()=>downloadNotes(s,entries);
-      notes.append(el('p','Notes, voices and links to every file, in one text document.'),b);host.append(notes);
+    if(s?.notes?.length){
+      const [notes]=section('Session notes','record-notes-title','record-notes');
+      for(const n of s.notes)notes.append(el('p',n));
+      host.append(notes);
     }
   }
   async function requireBoard(next){

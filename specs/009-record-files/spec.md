@@ -21,12 +21,13 @@ not be opened by anyone else. The Records page was also a framed second site wit
 - **FR-904** `GET /materials/{materialId}/file` serves the file to everyone. Images may be shown inline; everything else, and `?download=1`, is an attachment.
 - **FR-905** A removed file, or a file of a removed session, answers 404. The bytes are kept so that Restore brings the file back.
 - **FR-906** Uploads and sign-in work whatever the visitor chose under Cookies & storage.
-- **FR-907** The Records page shows materials, voices with filters, session notes and a text download, without a frame. It redraws only when something changed and never during playback.
+- **FR-907** The Records page shows materials, voices with filters, and session notes, without a frame. It redraws only when something changed and never during playback.
 - **FR-908** The upload dialog takes up to 10 files, names the reason for each refused file, and keeps files that failed so they can be retried.
 - **FR-909** Each upload is written to the security log as `material_upload`.
 
 ## Later decision
 - 2026-12-16: file cards have no Download link. Pictures open larger on the page; documents have an Open link.
+- 2026-12-16: "Download this record" is removed from the Records page.
 
 ## Tests
 `frontend/tests/security/records.spec.ts`, `backend/internal/service/material_files_test.go`.

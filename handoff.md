@@ -577,3 +577,4 @@ Both run in CI.
 - HTML sink baseline went down from 13 to 12.
 - Pushed and live as b6320b7. It broke the live board: the assembly reused the name `voiceCard`, and in one shared function scope the later one silently wins. Renamed to `assemblyCard`, and `board.spec.ts` now covers the room screen.
 - Walk book: Pause and Close moved from the top right to the bottom left, beside Next stop (owner request). `walk-book.spec.ts` covers three widths.
+- c19866f is live. Then, at the owner's request, "Download this record" was removed from the Records page.
