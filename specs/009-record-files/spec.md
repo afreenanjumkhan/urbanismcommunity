@@ -11,7 +11,7 @@ not be opened by anyone else. The Records page was also a framed second site wit
 | Question | Decision |
 |---|---|
 | Where are files kept? | On the server, with the session record. |
-| Who may upload? | Signed-in board members only. Everyone can view and download. |
+| Who may upload? | Signed-in board members only. Everyone can open them. |
 | How does the page look? | Part of the site, not a website inside a website. |
 
 ## Requirements
@@ -25,9 +25,8 @@ not be opened by anyone else. The Records page was also a framed second site wit
 - **FR-908** The upload dialog takes up to 10 files, names the reason for each refused file, and keeps files that failed so they can be retried.
 - **FR-909** Each upload is written to the security log as `material_upload`.
 
-## Not included
-- The Open Assembly page still uses the frame.
-- Photos attached to neighbors' comments there are still kept only in their own browser.
+## Later decision
+- 2026-12-16: file cards have no Download link. Pictures open larger on the page; documents have an Open link.
 
 ## Tests
 `frontend/tests/security/records.spec.ts`, `backend/internal/service/material_files_test.go`.

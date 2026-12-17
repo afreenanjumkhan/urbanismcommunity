@@ -53,7 +53,6 @@
   // Search engines ignore fragments, so every public page also opens from its plain path.
   const pathRoute = () => hosted ? location.pathname.replace(/\/index\.html$/,'/').replace(/(.)\/+$/,'$1') : '/';
   const route = () => location.hash.slice(1) || pathRoute();
-  const workspace = hosted ? '/session-workspace.html' : 'session-workspace.html';
   const connected = () => document.body.dataset.connected === 'true';
   function kicker(label) { return '<div class="kicker"><span class="rule"></span>'+label+'</div>'; }
   function image(p, lazy = true) {
@@ -794,62 +793,13 @@
       '<section class="section-block"><h2 class="feature-head">Original research walls</h2></section>'+
       '<div class="record-list"><article class="record"><div><h3>Neighborhood atlas</h3><p>Study outline, transit connections, neighborhood history and everyday destinations.</p></div><span>PDF · 23.8 MB</span><a href="'+media+'neighborhood-atlas.pdf">Open neighborhood atlas</a></article><article class="record"><div><h3>Public-space atlas</h3><p>Plazas, playgrounds, library and campus spaces, with questions about access and use.</p></div><span>PDF · 16.6 MB</span><a href="'+media+'public-space-atlas.pdf">Open public-space atlas</a></article></div><div class="actions"><a class="under" href="'+fileHref("journal")+'">Explore the web field guide</a></div>');
   }
-  const recordHost = document.getElementById('record-workspace');
-  let recordFrame;
-  let cabinetReady=false;
-  let pendingContribution='';
-  let pendingActivity='';
-  function transferActivity(){
-    if(!cabinetReady || !pendingActivity || recordHost.hidden)return;
-    recordFrame.contentWindow.postMessage({type:'borough-opening-activity',activity:pendingActivity},location.protocol==='file:'?'*':location.origin);
-    pendingActivity='';
-  }
-  function transferContribution() {
-    if(!cabinetReady || !pendingContribution || recordHost.hidden) return;
-    recordFrame.contentWindow.postMessage({type:'borough-compose',text:pendingContribution},
-      location.protocol==='file:'?'*':location.origin);
-  }
-  function displayWorkspace(path) {
-    if(path!=='/session/'+sessionCode)pendingActivity='';
-    recordHost.hidden = !path;
-    if (!path) return;
-    if (!recordFrame) {
-      recordFrame=document.createElement('iframe');
-      recordFrame.title='Session records, conversations and shared materials';
-      recordFrame.src=workspace+'?cabinet=1#'+path;
-      recordHost.append(recordFrame);
-      const returns=document.createElement('nav');
-      returns.className='record-links';
-      returns.setAttribute('aria-label','Return from the session workspace');
-      returns.innerHTML='<a href="'+fileHref()+'">Session overview</a><a href="#/sessions">All Sessions</a>';
-      recordHost.append(returns);
-    } else if (recordFrame.dataset.route!==path) {
-      // The parent route already owns this history entry.
-      recordFrame.contentWindow.location.replace(workspace+'?cabinet=1#'+path);
-    }
-    recordHost.querySelector('.record-links a').href='#/sessions/'+encodeURIComponent(path.split('/')[2]);
-    recordFrame.dataset.route=path;
-    if(path==='/session/FN4A2F37D') transferContribution();
-  }
-  window.addEventListener('message', e=>{
-    if (!recordFrame || e.source!==recordFrame.contentWindow || e.origin!==location.origin) return;
-    const msg=e.data;
-    if(msg?.type==='borough-cookie-settings'){showConsent(true);return;}
-    if(msg?.type==='borough-draft-opened'){pendingContribution='';return;}
-    if(msg?.type==='borough-cabinet-ready'){cabinetReady=true;transferContribution();transferActivity();return;}
-    if (!msg || msg.type!=='borough-record-route' || recordHost.hidden) return;
-    if (typeof msg.route!=='string' || !/^\/(?:journal|about|contact|home|sessions|archives|records(?:\/[a-z0-9-]+)?|session\/[a-z0-9-]+|article\/[a-z0-9-]+)$/i.test(msg.route)) return;
-    recordFrame.dataset.route=msg.route;
-    const [,kind,target]=msg.route.split('/');
-    const destination=target && registry.has(target) && ['session','records'].includes(kind)?'/sessions/'+target+'/'+(kind==='session'?'assembly':'records'):canonical(msg.route);
-    if (route().split('/').slice(0,4).join('/')!==destination) location.hash=destination;
-  });
+  // Text carried from a field note, and arrivals from the projected QR code, open the composer.
+  let pendingContribution='',pendingActivity='';
   function recordIntro(isAssembly) {
     const heading=isAssembly?'Where do you spend time in Midwood?':'Records & archives';
-    const summary=isAssembly?'Start with a place you know. Tell a neighbor what brings you there, then add your observation to the assembly discussion or vote in the session poll.':'The poster, original research walls and session notes are filed here. Contributions and replies stay connected to the gathering.';
+    const summary=isAssembly?'Start with a place you know. Tell a neighbor what brings you there, then add your voice to the conversation or back the ones you agree with.':'The poster, original research walls and session notes are filed here. Contributions and replies stay connected to the gathering.';
     return '<div class="work-intro">'+(isAssembly?kicker('ASSEMBLY · OPENING PROMPT'):'')+'<h1>'+heading+'</h1><p>'+summary+'</p>'+
-      (isAssembly?'<div class="actions" id="opening-activities"><button type="button" class="primary" data-activity="discussion">Join the discussion</button><button type="button" class="outline" data-activity="poll">Open the session poll</button></div>':'')+
-      (connected()?'':'<small>Local preview · Contributions stay in this browser.</small>')+'</div>';
+      '<small class="when-local">Local preview</small>'+'</div>';
   }
   const historyFiles = [
     {
@@ -1955,10 +1905,12 @@
   function materialCard(m){
     const url=window.boroughAPI.fileURL(m.id),picture=isPicture(m.fileName),actions=[];
     if(picture){const view=el('button',null,'under');view.type='button';view.append(uiIcon('search'),'View');view.setAttribute('aria-label','View '+m.title);view.onclick=()=>showPicture(m);actions.push(view);}
-    actions.push(fileLink('Download','Download '+m.title,url+'?download=1',false));
+    else actions.push(fileLink('Open','Open '+m.title,url,true));
     const kind=[materialKinds.find(([k])=>k===m.category)?.[1]||'File',extOf(m.fileName).toUpperCase(),fileSize(m.size)].join(' · ');
     // Very large pictures open on request instead of loading in the list.
-    return fileCard(fileCover(picture&&m.size<=6291456?url:'',m.fileName),kind,m.title,m.description,m.creditedTo?'Prepared by '+m.creditedTo:'',actions);
+    let cover=fileCover(picture&&m.size<=6291456?url:'',m.fileName);
+    if(picture){const open=el('button',null,'file-view');open.type='button';open.tabIndex=-1;open.setAttribute('aria-hidden','true');open.onclick=()=>showPicture(m);open.append(cover);cover=open;}
+    return fileCard(cover,kind,m.title,m.description,m.creditedTo?'Prepared by '+m.creditedTo:'',actions);
   }
   function recordVoice(entry,replies){
     const art=el('article',null,'record-voice'),head=el('header'),day=new Date(entry.created);
@@ -2121,6 +2073,7 @@
       const article=writing.find(a=>a.id===detail)||writing[0];
       inside='<nav class="guide-picker" aria-label="Session journal pages">'+writing.map(a=>'<a href="'+mapHref('journal',a.id)+'">'+escape(a.title)+'</a>').join('')+'</nav><article class="pad-surface"><h2>'+escape(article.title)+'</h2><p>'+escape(article.author)+'</p>'+article.body.map(para=>'<p>'+escape(para)+'</p>').join('')+'</article>';
     }
+    if(section==='assembly')inside=assemblyShell();
     if(section==='records')inside=recordShell()+mappedRecordList();
     if(section==='fieldnotes')inside=detail.startsWith('pin-')?pinPage(detail.slice(4)):noteSheet(false);
     const h=section?tabs.find(([k])=>k===section)[1]:escape(s.title);
@@ -2128,8 +2081,252 @@
       '<div class="dossier-bar"><div><span>'+escape(s.neighborhood)+'</span><strong>'+escape(s.title)+'</strong></div><a href="'+root+'" '+(section===''?'aria-current="page"':'')+'>About the session</a></div>'+folderNavigation(root,tabs,section)+'<div class="dossier-sheet"><h1 class="page-title">'+h+'</h1>'+
       (section?inside:'<p class="lede">'+escape(s.desc)+'</p><dl class="factlist"><div><dt>Neighborhood</dt><dd>'+escape(s.neighborhood)+'</dd></div><div><dt>When</dt><dd>'+escape(sessionDay(s.date).long||s.date)+'</dd></div><div><dt>Where</dt><dd>'+escape(s.place)+'</dd></div></dl>')+'</div></div>';
     if(section==='records')fillRecord();
+    if(section==='assembly')fillAssembly();
     if(section==='map')bindMap(detail);
     if(section==='fieldnotes' && !detail.startsWith('pin-'))bindForm(detail);
+  }
+  // Open Assembly (spec 010): the conversation, room poll and composer are part of the page.
+  // What people typed is set as text. A refresh redraws only the cards that changed.
+  const themes=['Streets','Housing','Transit','Safety','Green space','Flooding','Small business','Accessibility','Heat','Noise'];
+  const voiceDraft={mode:'text',text:'',name:'',hood:'',tags:[],audio:null,seconds:0};
+  let changes=0,voiceFilter='all',voiceLimit=20,pollAll=false,pollOrder={ids:'',rank:[]},stopRecorder=null;
+  const assemblyShell=()=>'<div id="session-assembly"></div>';
+  const assemblySession=()=>registry.get(route().split('/')[2]);
+  const sendProblem=error=>/429/.test(error?.message)?'You have sent several in a short time. Please wait a minute and try again.':'That could not be sent. Check your connection and try again. Nothing you wrote is lost.';
+  const initials=name=>String(name||'A').trim().split(/\s+/).slice(0,2).map(w=>[...w][0]).join('').toUpperCase();
+  const shortDay=value=>{const d=new Date(value);return isNaN(d)?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});};
+  // Keeps existing cards in place so audio, typing and focus survive a refresh.
+  function syncCards(list,items,make){
+    const old=new Map([...list.children].map(n=>[n.dataset.id,n]));let spot=list.firstElementChild;
+    for(const [id,data] of items){
+      const key=JSON.stringify(data);let node=old.get(id);old.delete(id);
+      const busy=node&&([...node.querySelectorAll('audio')].some(a=>!a.paused)||node.querySelector('form'));
+      if(!node||(node.dataset.key!==key&&!busy)){
+        const fresh=make(...data);fresh.dataset.id=id;fresh.dataset.key=key;
+        if(node){
+          const act=node.contains(document.activeElement)?document.activeElement.dataset.act:'';
+          if(spot===node)spot=fresh;
+          node.replaceWith(fresh);if(act)fresh.querySelector('[data-act="'+act+'"]')?.focus({preventScroll:true});
+        }
+        node=fresh;
+      }
+      if(node===spot)spot=spot.nextElementSibling;else list.insertBefore(node,spot);
+    }
+    for(const gone of old.values())gone.remove();
+  }
+  async function backVoice(id){
+    const entry=archive.entries.find(e=>e.id===id);if(!entry)return;
+    const on=!archive.liked.includes(id);
+    const mark=yes=>{archive.liked=yes?[...archive.liked,id]:archive.liked.filter(x=>x!==id);entry.likes=Math.max(0,(entry.likes||0)+(yes?1:-1));changes++;fillAssembly();};
+    mark(on);
+    try{await window.boroughAPI.like(id,on);changes++;say(on?'Backed. It counts on the room screen.':'Backing withdrawn.');}
+    catch(error){mark(!on);say(sendProblem(error));}
+  }
+  function say(text){const out=main.querySelector('#assembly-status');if(out)out.textContent=text;}
+  function backButton(entry,on,cls){
+    const b=el('button',null,cls);b.type='button';b.dataset.act='back';b.setAttribute('aria-pressed',String(on));
+    b.onclick=()=>backVoice(entry.id);return b;
+  }
+  function voiceCard(entry,replies,on){
+    const card=el('article',null,'voice-card');
+    const head=el('header'),who=el('div'),pin=decodePin(entry,geo);
+    const face=el('span',initials(entry.name),'voice-face');face.setAttribute('aria-hidden','true');
+    who.append(el('strong',entry.name||'Anonymous neighbor'),el('small',[entry.hood,shortDay(entry.created)].filter(Boolean).join(' · ')));
+    head.append(face,who);
+    const kind=entry.type==='voice'?'Voice note':pin?'Field note':entry.type==='photo'?'Photo note':'';
+    if(kind)head.append(el('span',kind,'voice-kind'));
+    card.append(head,el('p',entry.text,'voice-text'));
+    if(entry.removed){card.classList.add('removed');}
+    const sound=window.boroughAPI?.recordingURL(entry.mediaId);
+    if(sound){const a=el('audio');a.controls=true;a.preload='none';a.src=sound;a.setAttribute('aria-label','Voice note by '+(entry.name||'a neighbor'));card.append(a);}
+    const place=pin?.name||entry.location;
+    if(place||entry.tags?.length){
+      const tags=el('p',null,'voice-tags');
+      if(place)tags.append(pin?Object.assign(el('a',place),{href:mapHref('map',entry.id)}):el('span',place));
+      for(const t of entry.tags||[])tags.append(el('span',t));
+      card.append(tags);
+    }
+    if(!entry.removed){
+      const row=el('div',null,'voice-actions'),back=backButton(entry,on,'voice-back'),reply=el('button',null,'voice-reply');
+      back.append(icon('heart'),on?'Backed':'Back this',el('b',String(entry.likes||0)));
+      back.setAttribute('aria-label',(on?'Withdraw your backing from ':'Back ')+(entry.name||'this neighbor')+'’s voice. '+(entry.likes||0)+' so far.');
+      reply.type='button';reply.dataset.act='reply';reply.append(icon('chat'),'Reply');reply.onclick=()=>replyForm(card,entry);
+      row.append(back,reply);card.append(row);
+    }
+    for(const r of replies){
+      const box=el('div',null,'voice-answer'),line=el('div');line.append(el('strong',r.name||'Anonymous neighbor'),el('small',shortDay(r.created)));
+      box.append(line,el('p',r.text));card.append(box);
+    }
+    return card;
+  }
+  function replyForm(card,entry){
+    const open=card.querySelector('form');if(open){open.elements.text.focus();return;}
+    const form=el('form',null,'reply-form'),text=el('textarea'),name=el('input'),send=el('button','Send reply','primary'),cancel=el('button','Cancel','reply-cancel'),error=el('p',null,'form-problem');
+    text.name='text';text.required=true;text.maxLength=2000;text.rows=2;text.placeholder='Write a kind, useful reply';text.setAttribute('aria-label','Your reply to '+(entry.name||'this neighbor'));
+    name.name='name';name.maxLength=60;name.placeholder='Your name (optional)';name.setAttribute('aria-label','Your name (optional)');name.value=voiceDraft.name;
+    cancel.type='button';error.setAttribute('role','alert');
+    const close=()=>{form.remove();card.dataset.key='';fillAssembly();main.querySelector('[data-id="'+entry.id+'"] [data-act=reply]')?.focus({preventScroll:true});};
+    cancel.onclick=close;
+    form.onsubmit=async e=>{
+      e.preventDefault();if(!text.value.trim()){text.value='';text.reportValidity();return;}
+      send.disabled=true;error.textContent='';
+      const reply={id:crypto.randomUUID(),entryId:entry.id,name:name.value.trim()||'Anonymous neighbor',text:text.value.trim(),created:new Date().toISOString()};
+      try{changes++;const saved=await window.boroughAPI.addReply(reply);changes++;archive.replies.push(saved||reply);close();say('Your reply is in the conversation.');}
+      catch(problem){error.textContent=sendProblem(problem);send.disabled=false;}
+    };
+    const row=el('div');row.append(send,cancel);form.append(text,name,error,row);
+    card.querySelector('.voice-actions').after(form);text.focus();
+  }
+  function composer(s){
+    const form=el('form',null,'voice-composer');form.id='voice-composer';
+    const title=el('h2','Add your voice');title.id='composer-title';form.setAttribute('aria-labelledby',title.id);
+    const modes=el('div',null,'voice-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','How would you like to share?');
+    const text=el('textarea'),textLabel=el('label');text.id='voice-text';textLabel.htmlFor=text.id;text.maxLength=3000;text.required=true;text.value=voiceDraft.text;
+    const recorder=el('div',null,'voice-recorder'),rec=el('button',null,'record-button'),clock=el('span','0:00','record-clock'),play=el('audio'),hint=el('small','Up to 3 minutes. Your browser will ask to use the microphone.');
+    rec.type='button';play.controls=true;play.setAttribute('aria-label','Listen to your voice note');
+    recorder.append(rec,clock,play,hint);
+    const more=el('div',null,'voice-more'),names=el('div',null,'voice-names');
+    const input=(key,label,max,placeholder)=>{const l=el('label',label),i=el('input');i.maxLength=max;i.value=voiceDraft[key];i.placeholder=placeholder;i.oninput=()=>{voiceDraft[key]=i.value;};l.append(i);names.append(l);return i;};
+    const name=input('name','Your name (optional)',60,'Anonymous neighbor'),hood=input('hood','Neighborhood (optional)',80,s?.neighborhood||'');
+    const tagBox=el('fieldset',null,'voice-themes');tagBox.append(el('legend','Themes (optional)'));
+    for(const t of themes){
+      const b=el('button',t);b.type='button';b.setAttribute('aria-pressed',String(voiceDraft.tags.includes(t)));
+      b.onclick=()=>{const on=!voiceDraft.tags.includes(t);if(on&&voiceDraft.tags.length>=8)return;voiceDraft.tags=on?[...voiceDraft.tags,t]:voiceDraft.tags.filter(x=>x!==t);b.setAttribute('aria-pressed',String(on));};
+      tagBox.append(b);
+    }
+    const agree=el('label',null,'voice-agree'),tick=el('input');tick.type='checkbox';tick.required=true;agree.append(tick,el('span'));
+    const foot=el('div',null,'voice-send'),send=el('button','Add to the conversation','primary'),problem=el('p',null,'form-problem');problem.setAttribute('role','alert');foot.append(send,el('small','No account needed.'));
+    more.append(names,tagBox,agree);form.append(title,modes,recorder,textLabel,text,more,problem,foot);
+    let live=null,timer=0,url='';
+    const time=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+    function paint(){
+      const voice=voiceDraft.mode==='voice',on=Boolean(live);
+      recorder.hidden=!voice;textLabel.textContent=voice?'A short summary, for people who read':'What have you noticed?';
+      text.rows=voice?2:3;text.placeholder=voice?'What is your voice note about?':'A place, a moment, something you would change…';
+      agree.lastChild.textContent=voice?'I agree that my words and recording join the public record of this assembly.':'I agree that my words join the public record of this assembly.';
+      for(const b of modes.children){b.setAttribute('aria-pressed',String(b.dataset.mode===voiceDraft.mode));b.disabled=on;}
+      rec.replaceChildren(icon(on?'stop':'mic'),on?'Stop recording':voiceDraft.audio?'Record again':'Start recording');rec.classList.toggle('live',on);
+      clock.textContent=time(voiceDraft.seconds);clock.hidden=!on&&!voiceDraft.audio;
+      if(url){URL.revokeObjectURL(url);url='';}
+      play.hidden=!voiceDraft.audio||on;if(!play.hidden){url=URL.createObjectURL(voiceDraft.audio);play.src=url;}
+      send.disabled=on;
+    }
+    for(const [mode,label,art] of [['text','Write','pen'],['voice','Record','mic']]){const b=el('button');b.type='button';b.dataset.mode=mode;b.append(icon(art),label);b.onclick=()=>{voiceDraft.mode=mode;problem.textContent='';paint();(mode==='voice'?rec:text).focus();};modes.append(b);}
+    text.oninput=()=>{voiceDraft.text=text.value;};
+    rec.onclick=async()=>{
+      if(live){live.stop();return;}
+      problem.textContent='';
+      if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){problem.textContent='This browser cannot record. You can write your thought instead.';return;}
+      let stream;
+      try{
+        stream=await navigator.mediaDevices.getUserMedia({audio:true});
+        if(!form.isConnected){stream.getTracks().forEach(t=>t.stop());return;}
+        const recording=new MediaRecorder(stream),parts=[],began=Date.now();let kept=true;
+        recording.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+        const finish=ok=>{clearInterval(timer);stream.getTracks().forEach(t=>t.stop());live=null;stopRecorder=null;if(ok&&kept){voiceDraft.seconds=Math.max(1,Math.round((Date.now()-began)/1000));voiceDraft.audio=new Blob(parts,{type:recording.mimeType});}paint();};
+        recording.onstop=()=>finish(true);
+        recording.onerror=()=>{kept=false;problem.textContent='The recording stopped. Please try again.';finish(false);};
+        voiceDraft.audio=null;voiceDraft.seconds=0;live=recording;recording.start();
+        // Leaving the page always releases the microphone.
+        stopRecorder=()=>{if(recording.state==='recording')recording.stop();};
+        timer=setInterval(()=>{voiceDraft.seconds=Math.floor((Date.now()-began)/1000);clock.textContent=time(voiceDraft.seconds);if(voiceDraft.seconds>=180||!form.isConnected)stopRecorder?.();},250);
+        paint();
+      }catch{stream?.getTracks().forEach(t=>t.stop());problem.textContent='The microphone is not available. Allow it in your browser, or write your thought instead.';}
+    };
+    let sentAudio=null;
+    form.onsubmit=async e=>{
+      e.preventDefault();problem.textContent='';
+      const session=assemblySession(),voice=voiceDraft.mode==='voice';
+      if(!text.value.trim()){text.value='';text.reportValidity();return;}
+      if(voice&&!voiceDraft.audio){problem.textContent='Record your voice note first.';rec.focus();return;}
+      if(!connected()){problem.textContent='Local preview. Contributions open on the connected website.';return;}
+      if(!session){problem.textContent='The session is still loading. Please try again in a moment.';return;}
+      send.disabled=true;send.textContent='Sending…';
+      try{
+        changes++;
+        if(voice&&sentAudio?.blob!==voiceDraft.audio)sentAudio={blob:voiceDraft.audio,id:await window.boroughAPI.uploadRecording(voiceDraft.audio)};
+        const entry={id:crypto.randomUUID(),sessionId:session.id,type:voice?'voice':'text',name:name.value.trim()||'Anonymous neighbor',hood:hood.value.trim()||session.neighborhood,text:text.value.trim(),tags:voiceDraft.tags,created:new Date().toISOString(),...(voice?{mediaId:sentAudio.id,duration:voiceDraft.seconds}:{})};
+        const saved=await window.boroughAPI.addNote(entry);changes++;
+        archive?.entries.push(saved||entry);
+        Object.assign(voiceDraft,{mode:'text',text:'',tags:[],audio:null,seconds:0});voiceFilter='all';
+        const fresh=composer(session);form.replaceWith(fresh);fillAssembly();
+        say('Thank you. Your voice is in the conversation.');
+        const card=main.querySelector('#voice-list [data-id="'+entry.id+'"]');
+        if(card){card.classList.add('just-added');card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'center'});}
+      }catch(error){problem.textContent=sendProblem(error);send.textContent='Add to the conversation';send.disabled=false;}
+    };
+    paint();return form;
+  }
+  function buildAssembly(host,s){
+    const poll=el('section',null,'room-poll');
+    const grid=el('div',null,'assembly-grid'),talk=el('div',null,'assembly-talk'),side=el('aside',null,'assembly-side');
+    const status=el('p',null,'assembly-status');status.id='assembly-status';status.setAttribute('role','status');
+    const head=el('div',null,'record-head'),title=el('h2');title.id='voice-title';title.append('What we’re hearing ',el('sup'));
+    const bar=el('div',null,'record-filter');bar.id='voice-filter';bar.setAttribute('role','group');bar.setAttribute('aria-label','Show');
+    head.append(title,bar);
+    const list=el('div');list.id='voice-list';const empty=el('p',null,'record-empty');empty.id='voice-empty';
+    const more=el('button','Show more voices','outline');more.type='button';more.id='voice-more';more.onclick=()=>{voiceLimit+=20;fillAssembly();};
+    const jump=el('button','See the room poll','outline poll-jump');jump.type='button';jump.onclick=()=>{poll.focus({preventScroll:true});poll.scrollIntoView({block:'start'});};
+    talk.append(composer(s),status,jump,head,list,empty,more);
+    poll.id='room-poll';poll.tabIndex=-1;poll.setAttribute('aria-labelledby','room-poll-title');
+    const q=el('h2','Which voices does the room back?');q.id='room-poll-title';
+    const ol=el('ol');ol.id='poll-list';const all=el('button',null,'poll-all');all.type='button';all.id='poll-all';all.onclick=()=>{pollAll=!pollAll;fillAssembly();};
+    const total=el('p',null,'poll-sum');total.id='poll-sum';
+    poll.append(el('p','Room poll','tag'),q,el('p','Tap the voices you agree with. Each one counts on the room screen.'),ol,all,total);
+    const themesBox=el('section',null,'room-themes');themesBox.id='room-themes';
+    const links=el('nav',null,'assembly-links');links.setAttribute('aria-label','More from this session');
+    const records=el('a');records.href='#/sessions/'+encodeURIComponent(route().split('/')[2])+'/records';records.append(icon('archive','lead'),'View the session records');
+    const copy=el('button');copy.type='button';copy.append(icon('link','lead'),'Copy the link to this page');
+    copy.onclick=async()=>{const address=location.origin+location.pathname+'#/sessions/'+encodeURIComponent(route().split('/')[2])+'/assembly';try{await navigator.clipboard.writeText(address);copy.lastChild.textContent='Link copied';}catch{copy.lastChild.textContent=address;}};
+    links.append(records,copy);side.append(poll,themesBox,links);grid.append(talk,side);host.append(grid);
+  }
+  function fillAssembly(){
+    const host=main.querySelector('#session-assembly');if(!host)return;
+    const s=assemblySession();
+    if(!host.firstChild)buildAssembly(host,s);
+    const $=id=>host.querySelector('#'+id),newest=(a,b)=>String(b.created).localeCompare(String(a.created));
+    const entries=archive&&s?archive.entries.filter(e=>e.sessionId===s.id).sort(newest):[],liked=new Set(archive?.liked||[]);
+    host.querySelector('#voice-title sup').textContent=entries.length||'';
+    const kinds=[['all','All'],['text','Written'],['voice','Voice notes'],['photo','Photo notes']].map(([k,l])=>[k,l,entries.filter(e=>k==='all'||e.type===k).length]).filter(([k,,n])=>k==='all'||n);
+    if(!kinds.some(([k])=>k===voiceFilter))voiceFilter='all';
+    const bar=$('voice-filter'),barKey=JSON.stringify([kinds,voiceFilter]);
+    if(bar.dataset.key!==barKey){
+      const had=bar.contains(document.activeElement);bar.dataset.key=barKey;
+      bar.replaceChildren(...(kinds.length>2?kinds.map(([k,l])=>{const b=el('button',l);b.type='button';b.setAttribute('aria-pressed',String(k===voiceFilter));b.onclick=()=>{voiceFilter=k;voiceLimit=20;fillAssembly();};return b;}):[]));
+      if(had)bar.querySelector('[aria-pressed=true]')?.focus();
+    }
+    const shown=entries.filter(e=>voiceFilter==='all'||e.type===voiceFilter);
+    syncCards($('voice-list'),shown.slice(0,voiceLimit).map(e=>[e.id,[e,archive.replies.filter(r=>r.entryId===e.id).sort((a,b)=>newest(b,a)),liked.has(e.id)]]),voiceCard);
+    $('voice-empty').hidden=Boolean(shown.length);
+    $('voice-empty').textContent=!connected()?'Local preview. The conversation opens on the connected website.':!archive?(feedState==='retry'?'The conversation could not load. It will try again by itself.':'Loading the conversation…'):'No voices yet. Yours can be the first.';
+    $('voice-more').hidden=shown.length<=voiceLimit;
+    // The order settles when the page opens or a voice arrives, so a tap never moves the button away.
+    const ballots=entries.filter(e=>!e.removed&&String(e.text||'').trim()),ids=ballots.map(e=>e.id).sort().join();
+    if(pollOrder.ids!==ids)pollOrder={ids,rank:[...ballots].sort((a,b)=>(b.likes||0)-(a.likes||0)||newest(a,b)).map(e=>e.id)};
+    ballots.sort((a,b)=>pollOrder.rank.indexOf(a.id)-pollOrder.rank.indexOf(b.id));
+    const top=Math.max(1,...ballots.map(e=>e.likes||0)),sum=ballots.reduce((n,e)=>n+(e.likes||0),0);
+    syncCards($('poll-list'),(pollAll?ballots:ballots.slice(0,5)).map(e=>[e.id,[e,liked.has(e.id),top]]),(e,on,most)=>{
+      const li=el('li'),b=backButton(e,on,'ballot'),words=el('span',null,'ballot-words'),count=el('span',null,'ballot-count');
+      b.style.setProperty('--share',(e.likes||0)/most);
+      words.append(el('span',e.text,'ballot-text'),el('small',e.name||'Anonymous neighbor'));
+      count.append(icon('heart'),el('b',String(e.likes||0)));b.append(words,count);li.append(b);return li;
+    });
+    $('poll-all').hidden=ballots.length<=5;$('poll-all').textContent=pollAll?'Show the top five':'Show all '+ballots.length+' voices';
+    $('poll-sum').textContent=ballots.length?sum+(sum===1?' backing':' backings')+' from '+ballots.length+(ballots.length===1?' voice':' voices'):'The poll starts with the first voice.';
+    const counts=new Map();for(const e of ballots)for(const t of e.tags||[])counts.set(t,(counts.get(t)||0)+1);
+    const common=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,6),box=$('room-themes');box.hidden=!common.length;
+    if(box.dataset.key!==JSON.stringify(common)){
+      box.dataset.key=JSON.stringify(common);const ul=el('ul');
+      for(const [t,n] of common){const li=el('li');li.append(el('span',t),el('b',String(n)));ul.append(li);}
+      box.replaceChildren(el('h3','Themes coming through'),ul);
+    }
+    if(pendingContribution||pendingActivity){
+      const form=$('voice-composer'),input=$('voice-text');
+      if(pendingContribution){voiceDraft.mode='text';input.value=voiceDraft.text=pendingContribution.slice(0,3000);}
+      else{form.classList.add('invited');form.addEventListener('focusout',()=>form.classList.remove('invited'),{once:true});}
+      pendingContribution=pendingActivity='';
+      requestAnimationFrame(()=>{input.focus({preventScroll:true});form.scrollIntoView({block:'center'});});
+    }
   }
   let refreshing=false;
   const onWall=()=>['/board','/project'].includes(route());
@@ -2153,7 +2350,9 @@
         else if(added && mapCode===sessionCode && /\/(map|records)(\/|$)/.test(route()))render();
         return;
       }
-      const state=archive=await window.boroughAPI.read();
+      const before=changes,state=await window.boroughAPI.read();
+      // Something was sent while this was loading: keep what the neighbor sees until the next refresh.
+      if(before===changes||!archive)archive=state;
       const beforeCount=registry.size;
       if(!archiveReady)articles=await window.boroughAPI.journal().catch(()=>[]);
       let pinsChanged=false;
@@ -2167,12 +2366,12 @@
       }
       const initial=!archiveReady;archiveReady=true;
       feedState=registry.has(sessionCode)?'live':'retry';
-      fillRecord();
+      fillRecord();fillAssembly();
       if(onWall())updateFeed();
       else if(onWall()) updateWall();
       else if(route()==='/sessions' && (initial || beforeCount!==registry.size))fillCollection();
-      else if((initial && route().startsWith('/sessions/') && !document.getElementById('field-note')) || (pinsChanged && (route().includes('/map') || route().includes('/records'))))render();
-    }catch{feedState='retry';if(onWall())wallStatus();else if(route()==='/sessions')fillCollection();else if(!archiveReady && document.querySelector('.inner [role=status]')) main.innerHTML=page('SESSIONS','<p>The session service is unavailable. Reopen this folder to try again.</p><a href="#/sessions">Return to Sessions</a>');}finally{refreshing=false;}
+      else if((initial && route().startsWith('/sessions/') && !document.querySelector('#field-note,#session-assembly')) || (pinsChanged && (route().includes('/map') || route().includes('/records'))))render();
+    }catch{feedState='retry';fillAssembly();if(onWall())wallStatus();else if(route()==='/sessions')fillCollection();else if(!archiveReady && document.querySelector('.inner [role=status]')) main.innerHTML=page('SESSIONS','<p>The session service is unavailable. Reopen this folder to try again.</p><a href="#/sessions">Return to Sessions</a>');}finally{refreshing=false;}
   }
 
   function closeMenu() { nav.classList.remove('open'); menu.setAttribute('aria-expanded','false'); }
@@ -2428,6 +2627,10 @@
     landmark: '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
     status: '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/>',
     walk: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+    heart: '<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
+    mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
     access: '<circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/>',
     wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     idea: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
@@ -2526,27 +2729,15 @@
     geo=boundsFor(registry.get(mapCode))||midwoodBounds;
     const inFolder=root==='sessions' && code===sessionCode && sections.some(([key])=>key===section);
     const readingHistory=inFolder && section==='records' && detail==='history';
-    const nativePath=(inFolder || registry.has(code)) && section==='assembly' ? '/session/'+code : '';
-    displayWorkspace(nativePath);
-    main.classList.toggle('has-workspace',Boolean(nativePath));
     let title;
     if(inFolder){
       const pages={
         '':overview, journal:()=>guide(detail), atlas:()=>atlas(detail),
         map:()=>mapPage(detail), fieldnotes:()=>detail==='notepad'?savedPad():detail.startsWith('pin-')?pinPage(detail.slice(4)):notebook(detail),
-        assembly:()=>recordIntro(true)+'<details class="assembly-album" '+(detail?'open':'')+'><summary>Browse site photographs</summary>'+photos(detail)+'</details>', records:()=>readingHistory?historyFolder():recordIntro(false)+recordShell()+historyFolderLink()+mappedRecordList()
+        assembly:()=>recordIntro(true)+assemblyShell()+'<details class="assembly-album" '+(detail?'open':'')+'><summary>Browse site photographs</summary>'+photos(detail)+'</details>', records:()=>readingHistory?historyFolder():recordIntro(false)+recordShell()+historyFolderLink()+mappedRecordList()
       };
       main.innerHTML=folder(section,pages[section]());
-      if(section==='assembly'){
-        main.querySelector('#opening-activities').onclick=event=>{
-          const button=event.target.closest('button[data-activity]');
-          if(!button)return;
-          recordFrame.focus({preventScroll:true});
-          recordFrame.scrollIntoView({block:'start'});
-          pendingActivity=button.dataset.activity;
-          transferActivity();
-        };
-      }
+      if(section==='assembly') fillAssembly();
       title=(readingHistory?'Midwood streets & places':sections.find(([key])=>key===section)[1])+' · Room to gather';
       if(section==='records') fillRecord();
       if(section==='map') bindMap(detail);

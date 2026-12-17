@@ -1,12 +1,12 @@
 import './privacy';
 import '../../prototype/midwood.css';
 import '../../prototype/midwood.js';
-import { api, fileURL, recordingURL } from './api';
+import { api, fileURL, recordingURL, uploadRecording } from './api';
 import { auth } from './auth';
 
 if (api.enabled) {
   Object.assign(window, {boroughAPI: {
-    read: api.state, entries: api.entries, journal: api.journal, addNote: api.createEntry, createSession: api.createSession,
+    read: api.state, entries: api.entries, journal: api.journal, addNote: api.createEntry, addReply: api.createReply, like: api.like, uploadRecording, createSession: api.createSession,
     activate: auth.activate, login: auth.login, logout: auth.logout, me: auth.me,
     requestAccess: auth.requestAccess, accessRequests: auth.accessRequests, decideRequest: auth.decideRequest, securityEvents: auth.securityEvents, visitSummaries: auth.visitSummaries,
     uploadMaterial: auth.uploadMaterial, fileURL, recordingURL,
@@ -20,6 +20,8 @@ if (api.enabled) {
   const route = () => location.hash.slice(1) || location.pathname;
   const onWall = () => ['/board', '/project'].includes(route());
   window.setInterval(() => { if (!document.hidden && onWall()) refresh(); }, 5000);
+  // The assembly is a live conversation, so it listens more often than the map and records.
+  window.setInterval(() => { if (!document.hidden && /\/assembly(\/|$)/.test(route())) refresh(); }, 10000);
   window.setInterval(() => {
     if (!document.hidden && /\/(map|records)(\/|$)/.test(route())) refresh();
   }, 30000);

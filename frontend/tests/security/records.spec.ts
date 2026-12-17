@@ -103,8 +103,8 @@ test("a JPEG uploads without browser storage and opens for another visitor", asy
     const picture = other.getByRole("dialog", { name: shown });
     await expect.poll(() => picture.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1366);
     await picture.getByRole("button", { name: "Close committee desk" }).click();
-    const [download] = await Promise.all([other.waitForEvent("download"), card.getByRole("link", { name: `Download ${shown}` }).click()]);
-    expect(download.suggestedFilename()).toBe(`${title}.JPEG`);
+    // Owner decision: the cards open a picture, they do not offer it as a download.
+    await expect(other.locator(".file-card").getByRole("link", { name: /Download/ })).toHaveCount(0);
     expect(await other.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(csp).toEqual([]);
     if (SHOTS) await other.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });

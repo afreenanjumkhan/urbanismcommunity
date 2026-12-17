@@ -567,3 +567,11 @@ Both run in CI.
 - Tests: Go all pass; Playwright 34 passed, 2 skipped.
 - Deploy order: Railway first (migration 0010), then Vercel.
 - Owner request, same day: migration 0011 renames the ten Midwood WhatsApp photographs to Collage 01 to 10 (title and file name, logged in `moderation_actions`). There is no rename control in the site yet. Files uploaded in the same minute now show in title order.
+
+## Checkpoint 2026-12-16 (later): Field notes redesign and Open Assembly without the frame (spec 010; local, not pushed)
+- Field notes: three steps (where, what it is about, what you noticed), the map always visible, category tiles, and two main save buttons marked public and private. A map pin now needs a chosen category; before, everything defaulted to Access.
+- Open Assembly: `fillAssembly()` in `prototype/midwood.js` replaces the iframe. It has an inline composer (write or record), voices with replies, the room poll and themes. It refreshes every 10 seconds and redraws only the cards that changed.
+- The site no longer links to `/session-workspace.html`. The page is still built and reachable by address; retiring it and `sync.ts` is a separate clean-up.
+- Not carried over: "Add a photo" for neighbors. Those photos were never visible to anyone else (they stayed in the contributor's browser). Public photo uploads need an owner decision.
+- Records: owner decision, no Download link on file cards. Pictures open larger; documents have an Open link.
+- HTML sink baseline went down from 13 to 12.
