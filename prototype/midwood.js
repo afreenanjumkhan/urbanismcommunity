@@ -567,7 +567,7 @@
   }
   function streetWalk(){
     return `<section id="neighborhood-walk" class="street-walk" inert aria-hidden="true" aria-label="Illustrated neighborhood walk">
-      <div class="walk-caption"><h1 class="open-book-title" tabindex="-1">Walk with an AIA Brooklyn member</h1><div class="book-tools"><button type="button" class="walk-play"></button><button type="button" class="book-close" title="Close book">Close book</button></div></div>
+      <div class="walk-caption"><h1 class="open-book-title" tabindex="-1">Walk with an AIA Brooklyn member</h1></div>
       <div class="walk-viewport"><div class="walk-canvas"><div class="walk-elevation"><img src="${media}neighborhood-section.svg?v=39ef25bfa0" width="940" height="240" alt="An imagined Brooklyn block in sectional elevation, from a bench and shopfront across a street to a water tank and a cutaway meeting room.">
       <svg class="walk-atmosphere" viewBox="0 0 940 240" aria-hidden="true">
         <g class="walk-birds" fill="none" stroke="#586456" stroke-width="1.3" stroke-linecap="round">
@@ -582,7 +582,7 @@
       <div class="walk-person" role="img" aria-label="AIA Brooklyn member wearing a red AIA BK cap">${guideDrawing()}</div>
       </div><div class="walk-stops">${streetStops.map(([place,x],i)=>`<button type="button" style="left:${100*x/940}%" data-stop="${i}" aria-label="Stop ${i+1}, ${place}"><b>${i+1}</b>${place}</button>`).join('')}</div></div></div>
       <div class="welcome-sheet"><div class="welcome-reading" aria-live="polite" aria-atomic="true">${walkLeaves()}</div>
-      <div class="welcome-controls"><button type="button" data-turn="-1" aria-label="Previous page">←</button><button type="button" data-turn="1">Next stop →</button><a href="#/sessions">Browse assemblies →</a></div></div></section>`;
+      <div class="welcome-controls"><button type="button" data-turn="-1" aria-label="Previous page">←</button><button type="button" data-turn="1">Next stop →</button><div class="book-tools"><button type="button" class="walk-play"></button><button type="button" class="book-close" title="Close book">Close book</button></div><a href="#/sessions">Browse assemblies →</a></div></div></section>`;
   }
   function bindStreetWalk(dialog,saved){
     const canvas=dialog.querySelector('.walk-canvas');

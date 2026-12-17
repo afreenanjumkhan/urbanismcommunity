@@ -2187,3 +2187,10 @@ body[data-connected=true] .when-local,body:not([data-connected=true]) .when-conn
 .poll-jump { display:none; margin-top:1.6rem; width:100%; }
 .room-poll { scroll-margin-top:7rem; }
 @media(max-width:899px) { .poll-jump { display:flex; justify-content:center; } }
+/* Walk book: pause and close sit beside Next stop. The fixed width keeps them still when its label changes. */
+.field-book .welcome-controls .book-tools { margin:0 0 0 .5rem; gap:12px; flex:none; flex-wrap:nowrap; align-self:center; }
+.field-book .welcome-controls [data-turn="1"] { min-width:8.6rem; }
+@media(max-width:560px) { .field-book .welcome-controls a { margin-left:0; flex-basis:100%; min-height:44px; display:flex; align-items:center; } }
+.field-book .welcome-controls .book-tools button { min-width:0; flex:none; padding:0; }
+@media(max-width:560px) { .field-book .welcome-controls { gap:6px 8px; padding-inline:10px; } .field-book .welcome-controls .book-tools { margin-left:2px; gap:11px; } .field-book .welcome-controls [data-turn="1"] { min-width:8.3rem; padding-inline:.5rem; } }
+@media(max-width:380px) { .field-book .welcome-controls { gap:6px; padding-inline:6px; } .field-book .welcome-controls [data-turn="1"] { min-width:7.3rem; padding-inline:.3rem; font-size:.9rem; } }

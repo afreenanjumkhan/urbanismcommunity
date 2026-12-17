@@ -44,6 +44,7 @@ for (const [w, h] of [[1366, 900], [390, 844]] as const) {
     await expect(form.getByLabel("What have you noticed?")).toHaveValue("");
 
     // Back it from the poll; the card agrees, and so does the server.
+    if (await page.locator("#poll-all").isVisible()) await page.locator("#poll-all").click();
     await page.locator("#poll-list button", { hasText: words }).click();
     await expect(mine.locator(".voice-back")).toHaveAttribute("aria-pressed", "true");
     await expect(mine.locator(".voice-back b")).toHaveText("1");
