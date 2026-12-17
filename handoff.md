@@ -575,3 +575,4 @@ Both run in CI.
 - Not carried over: "Add a photo" for neighbors. Those photos were never visible to anyone else (they stayed in the contributor's browser). Public photo uploads need an owner decision.
 - Records: owner decision, no Download link on file cards. Pictures open larger; documents have an Open link.
 - HTML sink baseline went down from 13 to 12.
+- Pushed and live as b6320b7. It broke the live board: the assembly reused the name `voiceCard`, and in one shared function scope the later one silently wins. Renamed to `assemblyCard`, and `board.spec.ts` now covers the room screen.

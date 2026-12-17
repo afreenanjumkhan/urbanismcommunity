@@ -2141,7 +2141,7 @@ body[data-connected=true] .when-local,body:not([data-connected=true]) .when-conn
 .voice-card small { color:var(--muted); font-size:.9rem; overflow-wrap:anywhere; }
 .voice-face { flex:none; display:grid; place-items:center; width:42px; height:42px; border-radius:50%; background:#eadcc2; color:#5a3527; font-weight:700; font-size:.95rem; }
 .voice-kind { margin-left:auto; padding:.15rem .6rem; border:1px solid #cdbfa5; border-radius:999px; font-size:.83rem; white-space:nowrap; }
-.voice-text { margin:.9rem 0 .6rem; font-size:1.13rem; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
+.card-text { margin:.9rem 0 .6rem; font-size:1.13rem; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
 .voice-card audio { display:block; width:100%; margin:.4rem 0 .8rem; }
 .voice-tags { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 .5rem; }
 .voice-tags>* { padding:.15rem .65rem; border-radius:3px; background:#f1e7d3; color:#4a3a2c; font-size:.88rem; overflow-wrap:anywhere; }

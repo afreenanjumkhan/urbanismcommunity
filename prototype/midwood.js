@@ -237,7 +237,7 @@
     const total=[...voices.values()].reduce((n,v)=>n+v.likes,0), top=Math.max(1,...list.map(v=>v.likes));
     const before=new Map([...host.children].map(li=>[li.dataset.id,{top:li.getBoundingClientRect().top,likes:Number(li.dataset.likes)}]));
     host.innerHTML=list.map((v,i)=>'<li data-id="'+escape(v.id)+'" data-likes="'+v.likes+'" style="--voice:'+(topics[v.category]||'var(--red)')+';--share:'+(v.likes/top)+'"><span class="poll-rank">'+(i+1)+'</span><span class="poll-text">“'+escape(v.text.length>170?v.text.slice(0,167)+'…':v.text)+'”</span><span class="poll-bar"><i></i></span><b>'+v.likes+'</b></li>').join('');
-    main.querySelector('#poll-total').textContent=!voices.size?'The poll starts with the first voice.':total?total+(total===1?' backing':' backings')+' from the room · '+voices.size+(voices.size===1?' voice':' voices'):'No backing yet. Be the first to tap Appreciate.';
+    main.querySelector('#poll-total').textContent=!voices.size?'The poll starts with the first voice.':total?total+(total===1?' backing':' backings')+' from the room · '+voices.size+(voices.size===1?' voice':' voices'):'No backing yet. Be the first to back a voice.';
     // Whole sentences wrap; if five no longer fit the panel, show fewer rather than cut them.
     const panel=main.querySelector('.poll-card');
     while(host.children.length>2 && panel.scrollHeight>panel.clientHeight+1)host.lastElementChild.remove();
@@ -2127,7 +2127,7 @@
     const b=el('button',null,cls);b.type='button';b.dataset.act='back';b.setAttribute('aria-pressed',String(on));
     b.onclick=()=>backVoice(entry.id);return b;
   }
-  function voiceCard(entry,replies,on){
+  function assemblyCard(entry,replies,on){
     const card=el('article',null,'voice-card');
     const head=el('header'),who=el('div'),pin=decodePin(entry,geo);
     const face=el('span',initials(entry.name),'voice-face');face.setAttribute('aria-hidden','true');
@@ -2135,7 +2135,7 @@
     head.append(face,who);
     const kind=entry.type==='voice'?'Voice note':pin?'Field note':entry.type==='photo'?'Photo note':'';
     if(kind)head.append(el('span',kind,'voice-kind'));
-    card.append(head,el('p',entry.text,'voice-text'));
+    card.append(head,el('p',entry.text,'card-text'));
     if(entry.removed){card.classList.add('removed');}
     const sound=window.boroughAPI?.recordingURL(entry.mediaId);
     if(sound){const a=el('audio');a.controls=true;a.preload='none';a.src=sound;a.setAttribute('aria-label','Voice note by '+(entry.name||'a neighbor'));card.append(a);}
@@ -2296,7 +2296,7 @@
       if(had)bar.querySelector('[aria-pressed=true]')?.focus();
     }
     const shown=entries.filter(e=>voiceFilter==='all'||e.type===voiceFilter);
-    syncCards($('voice-list'),shown.slice(0,voiceLimit).map(e=>[e.id,[e,archive.replies.filter(r=>r.entryId===e.id).sort((a,b)=>newest(b,a)),liked.has(e.id)]]),voiceCard);
+    syncCards($('voice-list'),shown.slice(0,voiceLimit).map(e=>[e.id,[e,archive.replies.filter(r=>r.entryId===e.id).sort((a,b)=>newest(b,a)),liked.has(e.id)]]),assemblyCard);
     $('voice-empty').hidden=Boolean(shown.length);
     $('voice-empty').textContent=!connected()?'Local preview. The conversation opens on the connected website.':!archive?(feedState==='retry'?'The conversation could not load. It will try again by itself.':'Loading the conversation…'):'No voices yet. Yours can be the first.';
     $('voice-more').hidden=shown.length<=voiceLimit;
