@@ -1,6 +1,6 @@
 # Spec 009: Records page and session files
 
-**Status**: Implemented 2026-12-16, not yet deployed · **Owner decision**: 2026-12-16 · **Constitution**: IV (v1.6.0)
+**Status**: Implemented and deployed 2026-12-16 · **Owner decision**: 2026-12-16 · **Constitution**: IV (v1.6.0)
 
 ## Why
 Uploads kept the file in the uploader's browser and sent only its details to the server. With storage

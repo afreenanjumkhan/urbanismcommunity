@@ -1982,7 +1982,8 @@
     const code=route().split('/')[2],s=registry.get(code);
     const newest=(a,b)=>String(b.created).localeCompare(String(a.created));
     const data=archive||{materials:[],entries:[],replies:[]};
-    const files=s?data.materials.filter(m=>m.sessionId===s.id).sort(newest):[];
+    // Files uploaded together stay in title order (Collage 01, 02, …).
+    const files=s?data.materials.filter(m=>m.sessionId===s.id).sort((a,b)=>String(b.created).slice(0,16).localeCompare(String(a.created).slice(0,16))||a.title.localeCompare(b.title,'en',{numeric:true})):[];
     const entries=s?data.entries.filter(e=>e.sessionId===s.id).sort(newest):[];
     const ids=new Set(entries.map(e=>e.id)),replies=data.replies.filter(r=>ids.has(r.entryId));
     // Refreshes arrive every half minute: redraw only when something changed, never over playback.

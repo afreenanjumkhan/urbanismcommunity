@@ -557,7 +557,7 @@ Both run in CI.
 - Known old quirk: the field-note form's input handler clears the first `<output>`, which is `#point-readout`.
 - Local suite: 32 passed, 2 skipped. Both commits are frontend-only, so a push needs Vercel only.
 
-## Checkpoint 2026-12-16: Records page and server-stored files (spec 009, constitution v1.6.0; local, not pushed)
+## Checkpoint 2026-12-16: Records page and server-stored files (spec 009, constitution v1.6.0; live as 71a0cd0)
 - Already live since the last checkpoint: 414a491 (session facts), ce69f53, 0a8cf59 and 6f05707 (walk-book buttons).
 - Cause of the failed JPEG uploads: files were saved in the uploader's browser, which refuses without storage consent. Nobody else could open them either.
 - Amendment rationale: a shared record needs shared files, so the bytes now live in Postgres (migration 0010, `material_files`). Uploads are limited to board members to keep the public site from becoming open file hosting.
@@ -566,3 +566,4 @@ Both run in CI.
 - Known limit: photos on neighbors' comments are still kept only in their own browser.
 - Tests: Go all pass; Playwright 34 passed, 2 skipped.
 - Deploy order: Railway first (migration 0010), then Vercel.
+- Owner request, same day: migration 0011 renames the ten Midwood WhatsApp photographs to Collage 01 to 10 (title and file name, logged in `moderation_actions`). There is no rename control in the site yet. Files uploaded in the same minute now show in title order.
