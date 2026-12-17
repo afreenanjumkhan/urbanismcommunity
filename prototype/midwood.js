@@ -1021,14 +1021,20 @@
   }
   function notebook(id) {
     const prompt=(places.find(p=>p.id===id)||{}).prompt || 'Where do you spend time in Midwood? Think about the way in, a place to sit and what makes you feel welcome.';
-    return (intro('B// FIELD NOTES','What do <em>you notice?</em>','Mark the spot, choose a category and write what you observed. You can keep a private page or add a pin to the session map.')+
-      `<div class="note-grid"><form class="pad-surface" id="field-note"><div class="sheet-label">B// Personal notepad <a href="${fileHref("fieldnotes","notepad")}">My saved pages</a></div>
-      <label for="place">Place or nearest intersection</label><input id="place" name="place" maxlength="85" required autocomplete="off">
-      ${locationFields()}<label for="note">Your observation</label><textarea id="note" name="note" maxlength="1200" required aria-describedby="note-help"></textarea>
-      <p id="note-help" class="fine">Describe something you saw, heard or experienced. Leave out anyone’s identifying details.</p>
-      <p class="fine">${mapNotice()}</p><div class="note-tools"><button class="primary" type="submit" value="pin">Add to session map</button><button class="outline" type="submit" value="keep">Keep in my notepad</button><button class="outline" type="submit" value="file">Review for the Midwood record</button><button class="outline" type="submit" value="download">Download field note</button><button class="outline" type="submit" value="email">Open email draft</button></div>
-      <output aria-live="polite"></output></form><aside><h2 class="subhead">In the margin</h2><p>${prompt}</p>
-      <a class="under" href="${fileHref('map')}">Browse map pins</a><p class="fine board-note">Your notepad is personal. Choosing the Midwood record opens a separate contribution form where you review the text and decide whether to add it.</p><a class="under" href="${fileHref("journal")}">Open the field journal</a><br><a class="under" href="${fileHref('records')}">Read the session observations</a></aside></div>`);
+    return (intro('B// FIELD NOTES','What do <em>you notice?</em>','Mark the spot, say what it is about and write what you saw. Share it on the map, or keep it to yourself.')+
+      `<div class="note-grid">${noteSheet(true)}<aside class="note-margin"><h2 class="subhead">In the margin</h2><p>${prompt}</p>
+      <nav aria-label="Related pages"><a href="${fileHref('map')}">Browse map pins</a><a href="${fileHref('journal')}">Open the field journal</a><a href="${fileHref('records')}">Read the session observations</a></nav></aside></div>`);
+  }
+  // The field-note form, shared by every session. Midwood also has the private notepad and its extras.
+  function noteSheet(full){
+    const step=(n,title,body)=>'<fieldset class="note-step"><legend><span class="step-num">'+n+'</span>'+title+'</legend>'+body+'</fieldset>';
+    const action=(value,label,hint,cls)=>'<button class="'+cls+'" type="submit" value="'+value+'"><span>'+label+'<small>'+hint+'</small></span></button>';
+    return '<form class="pad-surface note-sheet" id="field-note"><div class="sheet-label">New field note'+(full?' <a href="'+fileHref('fieldnotes','notepad')+'">My saved pages</a>':'')+'</div>'+
+      step(1,'Where is it?','<label for="place">Place or nearest intersection</label><input id="place" name="place" maxlength="85" required autocomplete="off">'+locationFields())+
+      step(2,'What is it about?','<div class="topic-tiles">'+Object.entries(topics).map(([t,color])=>'<label style="--topic:'+color+'"><input type="radio" name="topic" value="'+escape(t)+'"><span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+iconArt[topicIcons[t]]+'</svg>'+escape(t)+'</span></label>').join('')+'</div>')+
+      step(3,'What did you notice?','<label for="note" class="visually-hidden">Your observation</label><textarea id="note" name="note" maxlength="1200" required aria-describedby="note-help" placeholder="Something you saw, heard or experienced"></textarea><div class="note-foot"><p id="note-help" class="fine">Please leave out names and other identifying details.</p><span id="note-count" class="fine" aria-hidden="true"></span></div>')+
+      '<div class="note-save">'+action('pin','Add to session map','<span class="when-connected">Public · no name needed</span><span class="when-local">Local preview · this visit only</span>','primary')+(full?action('keep','Keep in my notepad','Private · only you see it','outline'):'')+'</div><output class="note-status" aria-live="polite"></output>'+
+      (full?'<div class="note-more"><span>Or use it another way</span><button type="submit" value="file">Share in the Assembly</button><button type="submit" value="download">Download</button><button type="submit" value="email">Email the committee</button></div>':'')+'</form>';
   }
   function bindForm(id) {
     const form = document.getElementById('field-note');
@@ -1039,21 +1045,25 @@
     const draft = drafts.get(key) || savedNotes.get(editing) || {place:selected?.name || '',note:''};
     place.value = draft.place; note.value = draft.note;
     const locator=bindLocation(form, draft, selected);
+    const status=form.querySelector('.note-status'),count=()=>{form.querySelector('#note-count').textContent=note.value.length+' / '+note.maxLength;};
+    count();
     form.addEventListener('input', () => {
       drafts.set(key,{place:place.value,note:note.value,...locator.read()});
-      place.setCustomValidity(''); note.setCustomValidity('');
-      form.querySelector('output').textContent = '';
+      place.setCustomValidity(''); note.setCustomValidity(''); form.elements.topic[0].setCustomValidity('');
+      status.textContent = ''; count();
     });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       for (const input of [place,note]) {
         input.setCustomValidity(input.value.trim() ? '' : 'Please enter a place or observation.');
       }
+      // A map pin needs a category; a private page does not.
+      form.elements.topic[0].setCustomValidity(e.submitter?.value==='pin' && !locator.read().category ? 'Choose what your note is about.' : '');
       if (!form.reportValidity()) return;
       const body = 'Midwood field note\n\nPlace: '+place.value.trim()+'\n\n'+note.value.trim();
-      const output = form.querySelector('output');
+      const output = status;
       if(e.submitter?.value==='pin') {
-        await submitPin(form,locator.read(),key);
+        await submitPin(form,locator,key);
       } else if (e.submitter?.value === 'file') {
         pendingContribution=place.value.trim()+' — '+note.value.trim();
         location.hash=fileHref('assembly');
@@ -1097,9 +1107,6 @@
   const isPoint = p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=geo.south&&p[0]<=geo.north&&p[1]>=geo.west&&p[1]<=geo.east;
   const mapPosition = p=>'--lat:'+p[0]+';--lon:'+p[1]+';left:'+100*(p[1]-geo.west)/(geo.east-geo.west)+'%;top:'+100*(geo.north-p[0])/(geo.north-geo.south)+'%';
   const choices = list=>list.map(([value,label])=>'<option value="'+escape(value)+'">'+escape(label)+'</option>').join('');
-  function mapNotice(){
-    return connected()?'Map pins enter the shared record immediately. You can contribute anonymously.':'Local preview · Pins are visible in this tab for this visit. No sign-in is needed.';
-  }
   function sourceLine(){
     return '<small class="map-source">Drag to move · scroll, pinch or +/− to zoom · Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></small>';
   }
@@ -1210,46 +1217,44 @@
     }
     applyFilter();filter.onchange=()=>{activeFilter=filter.value;applyFilter()};
   }
+  const topicIcons = {'Access':'access','Walking & transit':'walk','Gathering':'users','Care & upkeep':'wrench'};
   function locationFields(){
-    return '<fieldset class="location-fields"><legend>Mark your location</legend><label for="site-choice">Journal place or custom pin</label><select id="site-choice">'+choices([['','Choose a place'],...mapPlaces().map(p=>[p.id,p.name]),['custom','Choose a point on the map']])+'</select>'+
-      '<div id="point-editor" hidden><p class="fine" id="point-help">Tap the street map or focus the map and use the arrow keys to move the pin.</p>'+
-      surface('<button class="point-target" type="button" aria-label="Position observation pin" aria-describedby="point-help"><span class="cross-pin" aria-hidden="true">●</span></button>',true)+sourceLine()+'</div>'+
-      '<output class="fine" id="point-readout" aria-live="polite"></output><label for="topic">Observation category</label><select id="topic">'+choices(Object.keys(topics).map(t=>[t,t]))+'</select></fieldset>';
+    const known=mapPlaces();
+    return (known.length?'<div class="place-chips" role="group" aria-label="Use a place from the journal"><span>From the journal:</span>'+known.map(p=>'<button type="button" data-site="'+escape(p.id)+'" aria-pressed="false">'+escape(p.name)+'</button>').join('')+'</div>':'')+
+      '<div class="note-map">'+surface('<button class="point-target" type="button" aria-label="Observation pin. Arrow keys place and move it." aria-describedby="point-help"><span class="cross-pin" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12z"/><circle cx="12" cy="10" r="2.6"/></svg></span></button>',true)+
+      '<p id="point-help" role="status"></p>'+sourceLine()+'</div>';
   }
   function bindLocation(form,draft,selected){
-    const select=form.querySelector('#site-choice'),editor=form.querySelector('#point-editor'),target=editor.querySelector('button'),topic=form.querySelector('#topic');
+    const target=form.querySelector('.point-target'),pin=target.firstElementChild,help=form.querySelector('#point-help'),chips=[...form.querySelectorAll('[data-site]')];
     const custom=route().split('/').pop().replace('%2C',',');
     const linkPoint=custom.startsWith('at-')?custom.slice(3).split(',').map(Number):null;
     let point=isPoint(draft.point)?draft.point:selected?sites[selected.id]:isPoint(linkPoint)?linkPoint:null;
-    select.value=draft.site||selected?.id||(point?'custom':'');
-    topic.value=Object.hasOwn(topics,draft.category)?draft.category:Object.keys(topics)[0];
+    let site=draft.site||selected?.id||(point?'custom':'');
+    for(const radio of form.elements.topic)radio.checked=radio.value===draft.category;
+    const live=liveSurvey(form.querySelector('.survey-map'));
+    live.onTap=(lat,lon)=>setPoint(lat,lon);
     function paint(){
-      editor.hidden=select.value!=='custom';
-      if(point)target.firstElementChild.style.cssText=mapPosition(point);
-      const live=liveMaps.get(editor.querySelector('.survey-map'));
-      if(live){live.onTap=(lat,lon)=>setPoint(lat,lon);if(!editor.hidden){live.draw();if(point)live.reveal(point);}}
-      form.querySelector('#point-readout').textContent=point?'Pin at '+point[0].toFixed(5)+', '+point[1].toFixed(5):'';
+      pin.hidden=!point;
+      if(point){pin.style.cssText=mapPosition(point);live.reveal(point);live.draw();}
+      for(const chip of chips)chip.setAttribute('aria-pressed',String(chip.dataset.site===site));
+      help.className=point?'placed':'';
+      help.textContent=point?'Pin placed. Tap somewhere else to move it.':'Tap the map to drop a pin.';
     }
+    function changed(){paint();form.dispatchEvent(new Event('input',{bubbles:true}));}
     function setPoint(lat,lon){
+      site='custom';
       point=[Math.max(geo.south,Math.min(geo.north,lat)),Math.max(geo.west,Math.min(geo.east,lon))].map(n=>Number(n.toFixed(5)));
-      paint();form.dispatchEvent(new Event('input',{bubbles:true}));
+      changed();
     }
-    select.onchange=()=>{
-      select.setCustomValidity('');
-      const p=mapPlaces().find(v=>v.id===select.value);
-      point=p?sites[p.id]:select.value==='custom'?point||midpoint():null;
-      if(p)form.elements.place.value=p.name;
-      paint();form.dispatchEvent(new Event('input',{bubbles:true}));
-    };
-    target.onclick=e=>{
-      if(!e.detail)return;
-      const b=target.getBoundingClientRect();setPoint(geo.north-(e.clientY-b.top)/b.height*(geo.north-geo.south),geo.west+(e.clientX-b.left)/b.width*(geo.east-geo.west));
+    for(const chip of chips)chip.onclick=()=>{
+      const p=mapPlaces().find(v=>v.id===chip.dataset.site);
+      site=p.id;point=sites[p.id];form.elements.place.value=p.name;changed();
     };
     target.onkeydown=e=>{
       const move={ArrowLeft:[0,-.00015],ArrowRight:[0,.00015],ArrowUp:[.0001,0],ArrowDown:[-.0001,0]}[e.key];
-      if(move){e.preventDefault();setPoint(point[0]+move[0],point[1]+move[1]);}
+      if(move){e.preventDefault();const from=point||midpoint();setPoint(from[0]+move[0],from[1]+move[1]);}
     };
-    paint();return {read:()=>({site:select.value,point,category:topic.value})};
+    paint();return {read:()=>({site,point,category:form.elements.topic.value}),missing(){help.className='missing';help.textContent='Drop a pin first: tap the spot on the map.';target.focus({preventScroll:true});form.querySelector('.note-map').scrollIntoView({block:'center'});}};
   }
   function decodePin(entry,bounds){
     const match=/^(.*?) · (-?[\d.]+), (-?[\d.]+)$/.exec(entry.location||'');
@@ -1257,9 +1262,10 @@
     const point=[Number(match[2]),Number(match[3])];
     if(point.every(Number.isFinite) && point[0]>=bounds.south && point[0]<=bounds.north && point[1]>=bounds.west && point[1]<=bounds.east)return {id:entry.id,name:match[1],note:entry.text,point,category:entry.tags.find(t=>Object.hasOwn(topics,t))};
   }
-  async function submitPin(form,locationInfo,key){
+  async function submitPin(form,locator,key){
+    const locationInfo=locator.read();
     if(!isPoint(locationInfo.point)){
-      const pick=form.querySelector('#site-choice');pick.setCustomValidity('Choose a journal place or mark a point on the map.');pick.reportValidity();pick.setCustomValidity('');return;
+      locator.missing();return;
     }
     const name=form.elements.place.value.trim(),note=form.elements.note.value.trim();
     const pin={id:crypto.randomUUID(),name,note,...locationInfo};
@@ -1273,7 +1279,7 @@
       }
       pinsFor(targetCode).set(pin.id,pin);drafts.delete(key);
       if(form.isConnected)location.hash=mapHref('map',pin.id);
-    }catch(error){form.querySelector('output').textContent=error.message;}finally{submit.disabled=false;}
+    }catch(error){form.querySelector('.note-status').textContent=error.message;}finally{submit.disabled=false;}
   }
   function pinPage(id){
     const pin=pinsFor(mapCode).get(id);
@@ -2116,7 +2122,7 @@
       inside='<nav class="guide-picker" aria-label="Session journal pages">'+writing.map(a=>'<a href="'+mapHref('journal',a.id)+'">'+escape(a.title)+'</a>').join('')+'</nav><article class="pad-surface"><h2>'+escape(article.title)+'</h2><p>'+escape(article.author)+'</p>'+article.body.map(para=>'<p>'+escape(para)+'</p>').join('')+'</article>';
     }
     if(section==='records')inside=recordShell()+mappedRecordList();
-    if(section==='fieldnotes')inside=detail.startsWith('pin-')?pinPage(detail.slice(4)):'<form id="field-note" class="pad-surface"><label for="place">Place or nearest intersection</label><input name="place" id="place" maxlength="85" required>'+locationFields()+'<label for="note">Your observation</label><textarea id="note" name="note" required maxlength="1200"></textarea><p>'+mapNotice()+'</p><button class="primary" value="pin">Add to session map</button><output role="status"></output></form>';
+    if(section==='fieldnotes')inside=detail.startsWith('pin-')?pinPage(detail.slice(4)):noteSheet(false);
     const h=section?tabs.find(([k])=>k===section)[1]:escape(s.title);
     main.innerHTML='<div class="wrap dossier"><nav class="trail" aria-label="Breadcrumb"><a href="#/home">Home</a> / <a href="#/sessions">Sessions</a> / <a href="'+root+'">'+escape(s.neighborhood)+'</a></nav>'+
       '<div class="dossier-bar"><div><span>'+escape(s.neighborhood)+'</span><strong>'+escape(s.title)+'</strong></div><a href="'+root+'" '+(section===''?'aria-current="page"':'')+'>About the session</a></div>'+folderNavigation(root,tabs,section)+'<div class="dossier-sheet"><h1 class="page-title">'+h+'</h1>'+
@@ -2422,6 +2428,8 @@
     landmark: '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
     status: '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/>',
     walk: '<path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0"/><path d="M16 17h4"/><path d="M4 13h4"/>',
+    access: '<circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/>',
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     idea: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
     pen: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
     save: '<path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/>',
@@ -2448,8 +2456,9 @@
     ['.assembly-album>summary,a.under[href$="event-poster.svg"]','image'],['#board-login','lock'],['#board-logout','logout'],['#new-session','plus'],
     ['.wall-mode[href="#/project"],.present-board','screen'],['.projector-exit','close'],['#content a[href$=".pdf"]','file'],
     ['.walk-play,#poster-play','play',/^Play/],['.walk-play,#poster-play','pause',/^Pause/],
-    ['#content button','pin',/^Add to session map/],['#content button','save',/^Keep in my notepad/],['#content button','archive',/^Review for the/],
-    ['#content button','download',/^Download/],['#content button','mail',/email draft/i],
+    ['#content button','pin',/^Add to session map/],['#content button','save',/^Keep in my notepad/],['#content button','chat',/^Share in the/],
+    ['#content button','download',/^Download/],['#content button','mail',/^Email the/],
+    ['.note-margin a','pin',/^Browse/],['.note-margin a','book',/^Open the field/],['.note-margin a','archive',/^Read the session/],
     ['.photo-controls a,.page-turn a','left',/^Previous/],
     ['.factlist dt','status',/^Status$/],['.factlist dt','calendar',/^When$/],['.factlist dt','pin',/^Where$/],['.factlist dt','map',/^Neighborhood$/],
     ['.factlist dt','users',/^Assembly$/],['.factlist dt','walk',/^Fieldwork$/],['.factlist dt','idea',/^Lab$/]
